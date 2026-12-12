@@ -1,0 +1,762 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  HelpCircle,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react';
+import { useAiTutor } from '@/features/ai-tutor/aiTutorContextValue';
+import { ArrayBarRenderer } from '@/features/visualizer/renderers/ArrayBarRenderer';
+import { GraphRenderer } from '@/features/visualizer/renderers/GraphRenderer';
+import { LinearStructureRenderer } from '@/features/visualizer/renderers/LinearStructureRenderer';
+import { TreeRenderer } from '@/features/visualizer/renderers/TreeRenderer';
+import {
+  PLAYBACK_SPEEDS,
+  useTracePlayer,
+  type PlaybackSpeed,
+} from '@/features/visualizer/useTracePlayer';
+import { ApiClientError, apiRequest } from '@/lib/apiClient';
+import { Alert } from '@/shared/ui/Alert';
+import { Badge } from '@/shared/ui/Badge';
+import { Button } from '@/shared/ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/Card';
+import { CodeBlock } from '@/shared/ui/CodeBlock';
+import { Input, Select } from '@/shared/ui/FormControls';
+import type {
+  AlgorithmDetailResponse,
+  AlgorithmSummary,
+  DsOperation,
+  TraceResponse,
+} from '@/types/api';
+
+const DS_STRUCTURES = [
+  'stack',
+  'queue',
+  'linked-list',
+  'bst',
+  'heap',
+  'binary-heap',
+  'avl',
+] as const;
+
+const DS_LAB_ENDPOINT_SLUG: Record<string, string> = {
+  'binary-heap': 'heap',
+};
+
+const DS_OPS_BY_STRUCTURE: Record<string, DsOperation[]> = {
+  stack: ['PUSH', 'POP'],
+  queue: ['ENQUEUE', 'DEQUEUE'],
+  'linked-list': ['INSERT_HEAD', 'INSERT_TAIL', 'DELETE_VALUE'],
+  bst: ['INSERT_NODE', 'DELETE_VALUE', 'SEARCH'],
+  heap: ['INSERT_NODE', 'EXTRACT_ROOT'],
+  'binary-heap': ['INSERT_NODE', 'EXTRACT_ROOT'],
+  avl: ['INSERT_NODE', 'DELETE_VALUE', 'SEARCH'],
+};
+
+const VALUE_LESS_DS_OPS = new Set<DsOperation>(['POP', 'DEQUEUE', 'EXTRACT_ROOT']);
+
+function formatGraphEdges(rawGraphInput: unknown): { edgesText: string; startText: string } {
+  if (typeof rawGraphInput !== 'object' || rawGraphInput === null) {
+    return { edgesText: '0-1, 0-2, 1-3, 2-4, 3-5', startText: '0' };
+  }
+  const obj = rawGraphInput as Record<string, unknown>;
+  const startText = typeof obj.start === 'number' ? String(obj.start) : '0';
+  if (!Array.isArray(obj.edges) || obj.edges.length === 0) {
+    return { edgesText: '0-1, 0-2, 1-3, 2-4, 3-5', startText };
+  }
+  const formatted = obj.edges
+    .filter((e): e is number[] => Array.isArray(e) && e.length >= 2)
+    .map((tuple) =>
+      tuple.length >= 3 ? `${tuple[0]}-${tuple[1]}:${tuple[2]}` : `${tuple[0]}-${tuple[1]}`,
+    )
+    .join(', ');
+  return { edgesText: formatted || '0-1, 0-2, 1-3, 2-4, 3-5', startText };
+}
+
+function parseGraphEdgesInput(
+  edgesText: string,
+  requireNonNegativeWeights: boolean,
+): { edges: number[][]; vertices: Set<number> } | string {
+  const tokens = edgesText
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  if (tokens.length === 0 || tokens.length > 60) {
+    return 'Graph input must contain between 1 and 60 edges (e.g. 0-1, 1-2).';
+  }
+  const edges: number[][] = [];
+  const vertices = new Set<number>();
+  for (const token of tokens) {
+    const match = /^(-?\d+)\s*[-–]\s*(-?\d+)(?:\s*:\s*(-?\d+))?$/.exec(token);
+    if (!match) {
+      return `Invalid edge "${token}". Use format u-v or u-v:weight.`;
+    }
+    const u = Number(match[1]);
+    const v = Number(match[2]);
+    vertices.add(u);
+    vertices.add(v);
+    if (match[3] !== undefined) {
+      const w = Number(match[3]);
+      if (requireNonNegativeWeights && w < 0) {
+        return 'Edge weights must be non-negative integers.';
+      }
+      edges.push([u, v, w]);
+    } else {
+      edges.push([u, v]);
+    }
+  }
+  if (vertices.size > 20) {
+    return 'Graph cannot exceed 20 vertices (BR-002).';
+  }
+  return { edges, vertices };
+}
+
+export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolean }) {
+  const { slug } = useParams<{ slug: string }>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { openTutor } = useAiTutor();
+  const isDsLabRoute = dsLabDefault || location.pathname.startsWith('/ds-lab');
+
+  const [catalog, setCatalog] = useState<AlgorithmSummary[]>([]);
+  const [slugSelection, setSlugSelection] = useState<{
+    routeSlug: string | undefined;
+    value: string;
+  } | null>(null);
+  const selectedSlug =
+    slugSelection && slugSelection.routeSlug === slug
+      ? slugSelection.value
+      : (slug ?? (isDsLabRoute ? 'stack' : 'bubble-sort'));
+
+  const [detail, setDetail] = useState<AlgorithmDetailResponse | null>(null);
+  const [trace, setTrace] = useState<TraceResponse | null>(null);
+  const [arrayInputText, setArrayInputText] = useState('5, 1, 4, 2, 8');
+  const [targetValueText, setTargetValueText] = useState('4');
+  const [graphEdgesText, setGraphEdgesText] = useState('0-1, 0-2, 1-3, 2-4, 3-5');
+  const [graphStartText, setGraphStartText] = useState('0');
+
+  const [dsOp, setDsOp] = useState<DsOperation>('PUSH');
+  const [dsValueText, setDsValueText] = useState('42');
+  const [dsState, setDsState] = useState<Record<string, unknown>>({ items: [10, 20] });
+  const [mobileTab, setMobileTab] = useState<'canvas' | 'code' | 'vars'>('canvas');
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const player = useTracePlayer(trace?.steps ?? []);
+  const {
+    stepIndex,
+    totalSteps,
+    currentStep,
+    isPlaying,
+    canStepBack,
+    canStepForward,
+    speed,
+    setSpeed,
+    togglePlay,
+    pause,
+    next,
+    prev,
+    first,
+    last,
+    seek,
+    handleKeyDown,
+  } = player;
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<AlgorithmSummary[]>('/api/v1/algorithms')
+      .then((list) => {
+        if (!active) {
+          return;
+        }
+        setCatalog(list);
+      })
+      .catch(() => {
+        // Catalog fallback handled gracefully
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applyAlgorithmBundle = (
+    algoSlug: string,
+    algoDetail: AlgorithmDetailResponse,
+    initialTrace: TraceResponse,
+  ) => {
+    setDetail(algoDetail);
+    const defArr = algoDetail.defaultInput?.arrayInput;
+    if (Array.isArray(defArr)) {
+      setArrayInputText(defArr.join(', '));
+    }
+    const defTarget = algoDetail.defaultInput?.targetValue;
+    if (typeof defTarget === 'number') {
+      setTargetValueText(String(defTarget));
+    }
+    if (algoDetail.category === 'GRAPH') {
+      const formatted = formatGraphEdges(algoDetail.defaultInput?.graphInput);
+      setGraphEdgesText(formatted.edgesText);
+      setGraphStartText(formatted.startText);
+    }
+    setTrace(initialTrace);
+    const finalSnapshot = initialTrace.steps[initialTrace.steps.length - 1]?.stateSnapshot;
+    if (finalSnapshot) {
+      setDsState(finalSnapshot);
+    }
+    const ops = DS_OPS_BY_STRUCTURE[algoSlug];
+    if (ops && ops.length > 0) {
+      setDsOp(ops[0]);
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<AlgorithmDetailResponse>(`/api/v1/algorithms/${selectedSlug}`)
+      .then(async (algoDetail) => {
+        const initialTrace = await apiRequest<TraceResponse>(
+          `/api/v1/algorithms/${selectedSlug}/trace`,
+          {
+            method: 'POST',
+            body: JSON.stringify(algoDetail.defaultInput ?? {}),
+          },
+        );
+        return { algoDetail, initialTrace };
+      })
+      .then(({ algoDetail, initialTrace }) => {
+        if (!active) {
+          return;
+        }
+        setError(null);
+        applyAlgorithmBundle(selectedSlug, algoDetail, initialTrace);
+      })
+      .catch((err) => {
+        if (!active) {
+          return;
+        }
+        setError(
+          err instanceof ApiClientError ? err.message : 'Unable to load visualization trace.',
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedSlug]);
+
+  const handleResetTrace = async (algoSlug: string) => {
+    pause();
+    setError(null);
+    try {
+      const algoDetail = await apiRequest<AlgorithmDetailResponse>(
+        `/api/v1/algorithms/${algoSlug}`,
+      );
+      const initialTrace = await apiRequest<TraceResponse>(`/api/v1/algorithms/${algoSlug}/trace`, {
+        method: 'POST',
+        body: JSON.stringify(algoDetail.defaultInput ?? {}),
+      });
+      applyAlgorithmBundle(algoSlug, algoDetail, initialTrace);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Unable to load visualization trace.');
+    }
+  };
+
+  const handleApplyInput = async () => {
+    setError(null);
+    pause();
+
+    if (detail?.category === 'GRAPH') {
+      const parsedGraph = parseGraphEdgesInput(graphEdgesText, selectedSlug === 'dijkstra');
+      if (typeof parsedGraph === 'string') {
+        setError(parsedGraph);
+        return;
+      }
+      const startNum = Number(graphStartText);
+      if (!Number.isInteger(startNum) || !parsedGraph.vertices.has(startNum)) {
+        setError('Start node must be an integer vertex present in the graph.');
+        return;
+      }
+      try {
+        const nextTrace = await apiRequest<TraceResponse>(
+          `/api/v1/algorithms/${selectedSlug}/trace`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              graphInput: { start: startNum, edges: parsedGraph.edges },
+            }),
+          },
+        );
+        setTrace(nextTrace);
+      } catch (err) {
+        setError(err instanceof ApiClientError ? err.message : 'Failed to generate graph trace.');
+      }
+      return;
+    }
+
+    const parsed = arrayInputText
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+      .map((s) => Number(s));
+
+    if (parsed.length < 1 || parsed.length > 30 || parsed.some((n) => !Number.isInteger(n))) {
+      setError('Custom array input must contain between 1 and 30 integers (BR-002).');
+      return;
+    }
+
+    try {
+      const targetNum =
+        detail?.category === 'SEARCHING' && targetValueText.trim() !== ''
+          ? Number(targetValueText)
+          : undefined;
+      const nextTrace = await apiRequest<TraceResponse>(
+        `/api/v1/algorithms/${selectedSlug}/trace`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ arrayInput: parsed, targetValue: targetNum }),
+        },
+      );
+      setTrace(nextTrace);
+      const finalSnapshot = nextTrace.steps[nextTrace.steps.length - 1]?.stateSnapshot;
+      if (finalSnapshot) {
+        setDsState(finalSnapshot);
+      }
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'Failed to generate trace.');
+    }
+  };
+
+  const handleRunDsOperation = async () => {
+    setError(null);
+    pause();
+    const needsValue = !VALUE_LESS_DS_OPS.has(dsOp);
+    const val = !needsValue ? null : dsValueText.trim() === '' ? null : Number(dsValueText);
+    if (needsValue && (val === null || !Number.isInteger(val))) {
+      setError('Please enter a valid integer value for this operation.');
+      return;
+    }
+    const dsEndpointSlug = DS_LAB_ENDPOINT_SLUG[selectedSlug] ?? selectedSlug;
+    try {
+      const resp = await apiRequest<TraceResponse>(`/api/v1/ds-lab/${dsEndpointSlug}/step`, {
+        method: 'POST',
+        body: JSON.stringify({ operation: dsOp, value: val, currentState: dsState }),
+      });
+      setTrace(resp);
+      const finalSnapshot = resp.steps[resp.steps.length - 1]?.stateSnapshot;
+      if (finalSnapshot) {
+        setDsState(finalSnapshot);
+      }
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : 'DS Lab operation failed.');
+    }
+  };
+
+  const snapshot = currentStep?.stateSnapshot ?? {};
+  const isDsStructure = (DS_STRUCTURES as readonly string[]).includes(selectedSlug);
+
+  const renderVisualizationCanvas = () => {
+    if (!currentStep) {
+      return (
+        <div className="flex min-h-[240px] items-center justify-center rounded-lg bg-[var(--muted)] p-4 text-sm text-[var(--muted-foreground)]">
+          Select an algorithm or run a trace.
+        </div>
+      );
+    }
+
+    if (
+      detail?.category === 'LINEAR_DS' ||
+      selectedSlug === 'stack' ||
+      selectedSlug === 'queue' ||
+      selectedSlug === 'linked-list'
+    ) {
+      return (
+        <LinearStructureRenderer
+          slug={selectedSlug}
+          snapshot={snapshot}
+          operationType={currentStep.operationType}
+        />
+      );
+    }
+
+    if (
+      detail?.category === 'TREE' ||
+      selectedSlug === 'bst' ||
+      selectedSlug === 'avl' ||
+      selectedSlug === 'binary-heap' ||
+      selectedSlug === 'heap'
+    ) {
+      return (
+        <TreeRenderer
+          slug={selectedSlug}
+          snapshot={snapshot}
+          operationType={currentStep.operationType}
+        />
+      );
+    }
+
+    if (
+      detail?.category === 'GRAPH' ||
+      selectedSlug === 'bfs' ||
+      selectedSlug === 'dfs' ||
+      selectedSlug === 'dijkstra'
+    ) {
+      return (
+        <GraphRenderer
+          slug={selectedSlug}
+          snapshot={snapshot}
+          operationType={currentStep.operationType}
+        />
+      );
+    }
+
+    return (
+      <ArrayBarRenderer
+        snapshot={snapshot}
+        operationType={currentStep.operationType}
+        variables={currentStep.variables}
+      />
+    );
+  };
+
+  return (
+    <div
+      className="mx-auto max-w-7xl space-y-4"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      aria-label="Algorithm Visualization Workspace"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {detail?.name ?? (isDsLabRoute ? 'Data Structures Lab' : 'Algorithm Visualizer')}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {detail ? (
+              <>
+                <Badge variant="primary">{detail.priorityTier}</Badge>
+                <Badge variant="outline">{detail.timeComplexity}</Badge>
+                <Badge variant="outline">Space: {detail.spaceComplexity}</Badge>
+              </>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="w-56">
+            <Select
+              label="Algorithm / Structure"
+              value={selectedSlug}
+              onChange={(e) => {
+                const nextSlug = e.target.value;
+                pause();
+                setSlugSelection({ routeSlug: slug, value: nextSlug });
+                navigate(isDsLabRoute ? '/ds-lab' : `/visualizer/${nextSlug}`, { replace: true });
+              }}
+            >
+              {catalog.length === 0 ? (
+                <option value={selectedSlug}>{selectedSlug}</option>
+              ) : (
+                catalog
+                  .filter((a) => (!isDsLabRoute ? true : a.isDsLab))
+                  .map((a) => (
+                    <option key={a.slug} value={a.slug}>
+                      {a.name} ({a.priorityTier})
+                    </option>
+                  ))
+              )}
+            </Select>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              openTutor({
+                mode: 'EXPLAIN_ALGORITHM',
+                algorithmSlug: selectedSlug,
+                codeSnippet: trace?.referenceJavaCode ?? detail?.referenceJavaCode,
+                contextLabel: `Visualizer: ${detail?.name ?? selectedSlug}`,
+              })
+            }
+          >
+            <Bot className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <span>Ask AI Tutor</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Keyboard shortcuts"
+            aria-expanded={showShortcuts}
+            onClick={() => setShowShortcuts((s) => !s)}
+          >
+            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">Shortcuts</span>
+          </Button>
+        </div>
+      </div>
+
+      {showShortcuts ? (
+        <Alert variant="info" title="Keyboard Shortcuts">
+          Space: Play / Pause • ArrowRight: Next step • ArrowLeft: Previous step • Home: First step
+          • End: Last step
+        </Alert>
+      ) : null}
+
+      {error ? <Alert variant="destructive">{error}</Alert> : null}
+
+      <Card>
+        <CardContent className="flex flex-wrap items-end gap-3 pt-4">
+          {detail?.category === 'GRAPH' ? (
+            <>
+              <div className="min-w-[260px] flex-1">
+                <Input
+                  label="Graph Edges"
+                  value={graphEdgesText}
+                  onChange={(e) => setGraphEdgesText(e.target.value)}
+                  helperText={
+                    selectedSlug === 'dijkstra'
+                      ? 'Format: u-v:weight (max 20 vertices, 60 edges)'
+                      : 'Format: u-v or u-v:weight (max 20 vertices, 60 edges)'
+                  }
+                />
+              </div>
+              <div className="w-28">
+                <Input
+                  label="Start Node"
+                  type="number"
+                  value={graphStartText}
+                  onChange={(e) => setGraphStartText(e.target.value)}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="min-w-[240px] flex-1">
+                <Input
+                  label="Custom Array Input"
+                  value={arrayInputText}
+                  onChange={(e) => setArrayInputText(e.target.value)}
+                  helperText="1–30 comma-separated integers"
+                />
+              </div>
+              {detail?.category === 'SEARCHING' ? (
+                <div className="w-32">
+                  <Input
+                    label="Target"
+                    type="number"
+                    value={targetValueText}
+                    onChange={(e) => setTargetValueText(e.target.value)}
+                  />
+                </div>
+              ) : null}
+            </>
+          )}
+
+          <Button size="sm" onClick={handleApplyInput}>
+            Apply Input
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => void handleResetTrace(selectedSlug)}>
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Reset</span>
+          </Button>
+
+          {isDsStructure ? (
+            <div className="flex flex-wrap items-end gap-2 border-l border-[var(--border)] pl-3">
+              <div className="w-40">
+                <Select
+                  label="DS Operation"
+                  value={dsOp}
+                  onChange={(e) => setDsOp(e.target.value as DsOperation)}
+                >
+                  {(DS_OPS_BY_STRUCTURE[selectedSlug] ?? ['PUSH', 'POP']).map((op) => (
+                    <option key={op} value={op}>
+                      {op}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              {!VALUE_LESS_DS_OPS.has(dsOp) ? (
+                <div className="w-24">
+                  <Input
+                    label="Value"
+                    type="number"
+                    value={dsValueText}
+                    onChange={(e) => setDsValueText(e.target.value)}
+                  />
+                </div>
+              ) : null}
+              <Button size="sm" variant="secondary" onClick={handleRunDsOperation}>
+                Execute Op
+              </Button>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <div className="flex gap-2 lg:hidden" role="tablist" aria-label="Workspace panels">
+        {(['canvas', 'code', 'vars'] as const).map((tab) => (
+          <Button
+            key={tab}
+            size="sm"
+            variant={mobileTab === tab ? 'primary' : 'outline'}
+            onClick={() => setMobileTab(tab)}
+          >
+            {tab === 'canvas' ? 'Canvas' : tab === 'code' ? 'Java Code' : 'Variables'}
+          </Button>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        <Card className={`lg:col-span-7 ${mobileTab === 'canvas' ? 'block' : 'hidden lg:block'}`}>
+          <CardHeader>
+            <CardTitle>State Canvas</CardTitle>
+            {currentStep ? <Badge variant="accent">{currentStep.operationType}</Badge> : null}
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {renderVisualizationCanvas()}
+
+            <div
+              className="rounded-md border border-[var(--border)] bg-[var(--muted)]/60 p-3 text-sm"
+              aria-live="polite"
+            >
+              {currentStep?.explanation ?? 'Select an algorithm or run a trace.'}
+            </div>
+
+            <div className="space-y-2 border-t border-[var(--border)] pt-3">
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  aria-label="Seek trace step"
+                  min={0}
+                  max={Math.max(0, totalSteps - 1)}
+                  value={stepIndex}
+                  disabled={!trace || totalSteps === 0}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  className="h-2 flex-1 cursor-pointer accent-[var(--primary)]"
+                />
+                <span className="min-w-[84px] text-right text-xs font-medium text-[var(--muted-foreground)] tabular-nums">
+                  Step {totalSteps > 0 ? stepIndex + 1 : 0} / {totalSteps}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label="First step"
+                    disabled={!trace || !canStepBack}
+                    onClick={first}
+                  >
+                    <SkipBack className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label="Previous step"
+                    disabled={!trace || !canStepBack}
+                    onClick={prev}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    aria-label={isPlaying ? 'Pause playback' : 'Play playback'}
+                    disabled={!trace || totalSteps === 0}
+                    onClick={togglePlay}
+                  >
+                    {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                    <span>{isPlaying ? 'Pause' : 'Play'}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label="Next step"
+                    disabled={!trace || !canStepForward}
+                    onClick={next}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label="Last step"
+                    disabled={!trace || !canStepForward}
+                    onClick={last}
+                  >
+                    <SkipForward className="h-4 w-4" />
+                  </Button>
+                </div>
+
+                <select
+                  aria-label="Playback speed"
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value) as PlaybackSpeed)}
+                  className="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs tabular-nums"
+                >
+                  {PLAYBACK_SPEEDS.map((multiplier) => (
+                    <option key={multiplier} value={multiplier}>
+                      {multiplier}x
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4 lg:col-span-5">
+          <div className={mobileTab === 'code' ? 'block' : 'hidden lg:block'}>
+            <CodeBlock
+              code={trace?.referenceJavaCode ?? detail?.referenceJavaCode ?? ''}
+              activeLine={currentStep?.activeLine}
+              title="Synchronized Java 21 Code"
+            />
+          </div>
+
+          <Card className={mobileTab === 'vars' ? 'block' : 'hidden lg:block'}>
+            <CardHeader>
+              <CardTitle>Variable Watch &amp; Metrics</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="grid grid-cols-3 gap-2 tabular-nums">
+                <div className="rounded border border-[var(--border)] p-2">
+                  <span className="block text-[var(--muted-foreground)]">Comparisons</span>
+                  <span className="text-sm font-semibold">
+                    {currentStep?.metrics?.comparisons ?? 0}
+                  </span>
+                </div>
+                <div className="rounded border border-[var(--border)] p-2">
+                  <span className="block text-[var(--muted-foreground)]">Swaps</span>
+                  <span className="text-sm font-semibold">{currentStep?.metrics?.swaps ?? 0}</span>
+                </div>
+                <div className="rounded border border-[var(--border)] p-2">
+                  <span className="block text-[var(--muted-foreground)]">Steps</span>
+                  <span className="text-sm font-semibold">{currentStep?.metrics?.steps ?? 0}</span>
+                </div>
+              </div>
+
+              <div className="rounded border border-[var(--border)] bg-[var(--muted)]/50 p-2.5 font-mono">
+                {currentStep?.variables && Object.keys(currentStep.variables).length > 0 ? (
+                  Object.entries(currentStep.variables).map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-2 py-0.5">
+                      <span className="text-[var(--muted-foreground)]">{k}</span>
+                      <span className="truncate">{JSON.stringify(v)}</span>
+                    </div>
+                  ))
+                ) : (
+                  <span className="text-[var(--muted-foreground)]">
+                    No variables at current step.
+                  </span>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

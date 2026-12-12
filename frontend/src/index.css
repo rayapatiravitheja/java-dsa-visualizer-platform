@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --accent: #4f46e5;
+  --success: #15803d;
+  --warning: #b45309;
+  --destructive: #b91c1c;
+
+  /* Algorithm visualization semantic tokens */
+  --viz-default: #cbd5e1;
+  --viz-compare: #d97706;
+  --viz-swap: #dc2626;
+  --viz-pivot: #7c3aed;
+  --viz-visited: #0284c7;
+  --viz-sorted: #16a34a;
+}
+
+.dark {
+  --background: #090d16;
+  --foreground: #f1f5f9;
+  --card: #111827;
+  --card-foreground: #f1f5f9;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --border: #283548;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --accent: #818cf8;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --destructive: #ef4444;
+
+  --viz-default: #334155;
+  --viz-compare: #fbbf24;
+  --viz-swap: #f87171;
+  --viz-pivot: #a78bfa;
+  --viz-visited: #38bdf8;
+  --viz-sorted: #4ade80;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+code,
+pre,
+.font-mono {
+  font-family:
+    'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

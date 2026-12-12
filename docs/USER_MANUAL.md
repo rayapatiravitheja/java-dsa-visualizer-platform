@@ -1,0 +1,102 @@
+# AlgoViz Java — User Manual
+
+**Document ID:** AVJ-DOC-20  
+**Version:** 1.0  
+**Date:** 2026-12-09  
+**Project:** AlgoViz Java – AI-Powered Interactive Java Data Structures and Algorithms Learning Platform  
+**Audience:** Students, Instructors, and Platform Administrators
+
+---
+
+## 1. Getting Started & Navigation Overview
+
+AlgoViz Java opens at the public landing page (`/`) and platform overview (`/about`). From the navigation bar, visitors can switch between **Light** and **Dark** themes, inspect live platform health status, sign in (`/login`), or register a new learner account (`/register`).
+
+> [!NOTE]
+> Self-registration always provisions a **Student (`STUDENT`)** account. **Instructor** accounts are created or promoted by a platform **Administrator**.
+
+### Workspace Sidebar (`AppShell`)
+Once signed in, the left navigation rail gives role-appropriate access:
+- **Learning:**
+  - `Dashboard` (`/dashboard`): Personalized learning summary, XP/streak progress, recent activity timeline, and quick resume actions.
+  - `Courses & Lessons` (`/courses`): Published Java DSA courses, topics, structured lessons, and topic MCQ assessments.
+  - `Algorithm Visualizer` (`/visualizer` or `/visualizer/:slug`): Interactive step-by-step algorithm visualization workspace.
+  - `DS Laboratory` (`/ds-lab`): Interactive Stack, Queue, Linked List, BST, Binary Heap, and AVL Tree manipulation workspace.
+  - `Java Sandbox` (`/sandbox`): Freeform Java 21 editor & `stdin` runner powered by the isolated Docker sandbox.
+  - `Coding Challenges` (`/challenges`): Filterable algorithmic coding problems with public sample tests and automated hidden-test grading.
+  - `Mastery Analytics` (`/analytics`): Topic mastery percentages, XP & earned badge showcase, personalized weakest-topic recommendations, and opt-in leaderboard controls.
+- **Account Settings:** Available via `/settings/profile` (display name, bio, theme preference, daily study goal minutes, opt-in leaderboard flag, and password change).
+- **Authoring (`INSTRUCTOR` / `ADMIN`):** `Instructor Studio` (`/instructor`).
+- **Governance (`ADMIN`):** `Admin Console` (`/admin`).
+
+---
+
+## 2. Student Guide
+
+### 2.1 Browsing Courses, Lessons & Completion Tracking
+1. Open **Courses & Lessons** (`/courses`) and select a course (e.g., *Java Data Structures & Algorithms Foundations*).
+2. Expand any published topic (*Sorting & Searching* or *Linear & Tree Data Structures*) to launch a lesson (`/lessons/:slug`), linked visualizer, coding challenge, or topic MCQ assessment (`/assessments/:slug`).
+3. Inside a lesson, review the Markdown concept breakdown, Big-O time/space complexity notes, and reference Java 21 code snippet. Click **Mark Completed** (idempotent per lesson) to record your progress and trigger XP/streak updates.
+
+### 2.2 Algorithm Visualizer & DS Laboratory
+- **Supported Visualizers (`16` Seeded Modules):**
+  - *Sorting (`5`):* Bubble Sort (`bubble-sort`), Selection Sort (`selection-sort`), Insertion Sort (`insertion-sort`), Merge Sort (`merge-sort`), Quick Sort (`quick-sort`).
+  - *Searching (`2`):* Linear Search (`linear-search`), Binary Search (`binary-search`).
+  - *Linear Structures (`3`):* Stack (`stack`), Queue (`queue`), Singly Linked List (`linked-list`).
+  - *Trees & Heaps (`3`):* Binary Search Tree (`bst`), Binary Heap (`binary-heap`), AVL Tree (`avl`).
+  - *Graphs (`3`):* Breadth-First Search (`bfs`), Depth-First Search (`dfs`), Dijkstra's Shortest Path (`dijkstra`).
+- **Synchronized Code & Playback Controls:**
+  - Use the transport controls (**Play / Pause**, **Previous Step**, **Next Step**, **Reset**, step scrubber, and speed selector from `0.25x` to `4x`) or focus the player and use keyboard shortcuts:
+    `Space` (Play / Pause) · `ArrowRight` (Next step) · `ArrowLeft` (Previous step) · `Home` (First step) · `End` (Last step).
+  - Watch the highlighted `activeLine` inside the Java 21 panel update in lockstep with live variable states, comparison/swap counters, and natural-language step narration.
+- **Custom Input Validation:**
+  - Enter comma-separated integers (up to `30` elements) or target keys and click **Generate Trace** (arrays above 30 elements are rejected with a clear validation banner per `BR-002`).
+- **DS Laboratory (`/ds-lab`):**
+  - Select Stack, Queue, Linked List, BST, Heap, or AVL, then execute interactive operations (`PUSH`, `POP`, `ENQUEUE`, `DEQUEUE`, `INSERT_HEAD`, `INSERT_TAIL`, `DELETE_VALUE`, `INSERT_NODE`, `EXTRACT_ROOT`, `SEARCH`) with animated structural diffs.
+
+### 2.3 Java 21 Sandbox & Coding Challenges
+- **Freeform Java Sandbox (`/sandbox`):**
+  1. Write Java 21 code inside the Monaco editor (public class `Main` with `public static void main(String[] args)`).
+  2. Supply optional `stdin` input and click **Run Code**.
+  3. Watch real-time execution status transitions (`QUEUED` -> `COMPILING` -> `RUNNING` -> `COMPLETED` / `COMPILE_ERROR` / `RUNTIME_ERROR` / `TIMEOUT`) streamed via SSE with bounded `stdout`, `stderr`, exit code, and timing telemetry. Drafts save automatically or on demand per context.
+- **Coding Challenges (`/challenges` & `/challenges/:slug`):**
+  1. Inspect the problem description, method signature starter code, constraints, and **Public Sample Tests**.
+  2. **Save Draft** preserves your unfinished code in PostgreSQL (`code_drafts`).
+  3. **Submit Solution** grades your `Solution` inside the hardened sandbox against both public and hidden test cases. Hidden test payloads and expected outputs are never exposed to browsers (`BR-003`), returning pass counts (e.g., `3/3`) and final verdict (`ACCEPTED`, `WRONG_ANSWER`, `COMPILE_ERROR`, `RUNTIME_ERROR`, `TIMEOUT`, or `SECURITY_VIOLATION`).
+
+### 2.4 Context-Aware AI Tutor Drawer
+Click **Ask AI Tutor** from the header bar or directly inside Lessons, Visualizers, Sandbox, or Coding Challenges:
+- **Five Structured Modes:**
+  1. `Explain Algorithm` (`EXPLAIN_ALGORITHM`): Concept invariants, complexity trade-offs, and intuition.
+  2. `Explain Code` (`EXPLAIN_CODE`): Walkthrough of your current code or reference implementation.
+  3. `Get Hint` (`HINT`): Socratic next-step guidance — full solution code is automatically withheld/redacted so hints never spoil coding challenges.
+  4. `Debug Error` (`DEBUG_ERROR`): Explains Java compiler or runtime errors using your code and bounded compiler output.
+  5. `Practice Q (P2)` (`GENERATE_PRACTICE_QUESTION`): Generates a topic-aligned supplemental Java DSA practice prompt.
+- **Quota & Graceful Fallback:**
+  - The drawer displays remaining daily AI requests. Repeated normalized questions return instantly from Redis cache (`CACHE` badge), while quota exhaustion or upstream API unavailability cleanly switches to **Fallback Mode**, serving curated curriculum-grounded guidance.
+
+### 2.5 MCQ Assessments, Mastery Analytics & Gamification
+- **Topic MCQ Assessments (`/assessments/:slug`):** Answer multiple-choice questions and submit for immediate percentage scoring, pass/fail status, and per-question answer explanations (hidden prior to submission).
+- **Mastery Analytics (`/analytics`):**
+  - Reviews overall mastery percentage combining lesson completions, challenge pass rates, and quiz attempts.
+  - Highlights weakest topics with direct links back to target lessons, visualizers, challenges, or quizzes.
+  - Displays **Earned Badges** (`8` platform badges spanning lesson completion, challenge solves, 100% quiz mastery, 3-day & 7-day UTC study streaks, and `250+` XP) alongside the opt-in leaderboard (managed in `/settings/profile`).
+
+---
+
+## 3. Instructor Guide (`/instructor`)
+
+Accessible to `INSTRUCTOR` and `ADMIN` roles via **Instructor Studio** (`Instructor Content Studio`):
+1. **Courses & Topics:** Create draft courses (`Create Draft Course`) and ordered topics, or publish/unpublish existing items (students only see `PUBLISHED` items per `BR-006`).
+2. **Lessons:** Author lesson Markdown explanations, Big-O complexity strings, Java 21 reference code, and optional linked algorithm slugs (`Create Draft Lesson`). Publishing a lesson automatically indexes curriculum Markdown chunks for RAG search and clears stale course/AI caches.
+3. **Coding Challenges & Test Suites:** Create draft challenges with method signatures, starter code, and JSON lists of public/hidden test cases (publishing requires at least one non-hidden sample test case).
+4. **MCQ Assessments:** Create topic-linked quizzes with multiple options and explanations, then publish when ready for learners.
+
+---
+
+## 4. Administrator Guide (`/admin`)
+
+Accessible strictly to `ADMIN` accounts via **Admin Console** (`Admin Governance Console`):
+1. **User Management & Instructor Provisioning:** Search/filter users by role (`STUDENT`, `INSTRUCTOR`, `ADMIN`), provision new Instructor accounts (`POST /api/v1/admin/users/instructors`), mutate roles, or suspend/reactivate accounts (immediately revoking refresh tokens). Self-demotion or suspending the last remaining Admin is blocked (`409 Conflict`).
+2. **AI Quota & Sandbox Governance:** Inspect live daily AI usage, cache hit metrics, and sandbox queue/failure counts; adjust configurable per-user daily limits, global daily limits, or toggle Gemini access (`Save Quota Configuration`).
+3. **Audit Logs:** Review immutable administrative audit trail entries recording actor IDs, target actions, metadata, and UTC timestamps.

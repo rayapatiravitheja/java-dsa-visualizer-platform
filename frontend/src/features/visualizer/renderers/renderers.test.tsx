@@ -1,0 +1,157 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { ArrayBarRenderer } from '@/features/visualizer/renderers/ArrayBarRenderer';
+import { GraphRenderer } from '@/features/visualizer/renderers/GraphRenderer';
+import { LinearStructureRenderer } from '@/features/visualizer/renderers/LinearStructureRenderer';
+import { TreeRenderer } from '@/features/visualizer/renderers/TreeRenderer';
+
+describe('Visualization Renderers', () => {
+  it('renders ArrayBarRenderer with values, indices, pointer cues, and FOUND badge', () => {
+    render(
+      <ArrayBarRenderer
+        snapshot={{ array: [5, 1, 4], activeIndices: [0, 1], sortedIndices: [2], pivotIndex: 1 }}
+        operationType="COMPARE"
+        variables={{ i: 0, j: 1 }}
+      />,
+    );
+
+    expect(screen.getByTestId('array-bar-renderer')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('[0]')).toBeInTheDocument();
+    expect(screen.getByText(/i=0/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/pivot/i).length).toBeGreaterThanOrEqual(2);
+
+    render(
+      <ArrayBarRenderer
+        snapshot={{ array: [2, 7, 9], activeIndices: [1], sortedIndices: [1], pivotIndex: 1 }}
+        operationType="FOUND"
+        variables={{ foundIndex: 1, target: 7 }}
+      />,
+    );
+    expect(screen.getByText(/Target Found/i)).toBeInTheDocument();
+  });
+
+  it('renders LinearStructureRenderer for Stack, Queue, and Linked List', () => {
+    const { rerender } = render(
+      <LinearStructureRenderer
+        slug="stack"
+        snapshot={{ items: [10, 20, 30], top: 2 }}
+        operationType="ENQUEUE"
+      />,
+    );
+    expect(screen.getByText('TOP')).toBeInTheDocument();
+    expect(screen.getByText('30')).toBeInTheDocument();
+
+    rerender(
+      <LinearStructureRenderer
+        slug="queue"
+        snapshot={{ items: [11, 22], front: 0, rear: 1 }}
+        operationType="ENQUEUE"
+      />,
+    );
+    expect(screen.getByText('FRONT')).toBeInTheDocument();
+    expect(screen.getByText('REAR')).toBeInTheDocument();
+
+    rerender(
+      <LinearStructureRenderer
+        slug="linked-list"
+        snapshot={{ items: [4, 8], head: 0, tail: 1, activeIndex: 1 }}
+        operationType="ASSIGN"
+      />,
+    );
+    expect(screen.getByText('HEAD')).toBeInTheDocument();
+    expect(screen.getByText('TAIL')).toBeInTheDocument();
+    expect(screen.getByText('null')).toBeInTheDocument();
+  });
+
+  it('renders TreeRenderer for AVL rotations and Binary Heap dual view', () => {
+    const { rerender } = render(
+      <TreeRenderer
+        slug="avl"
+        snapshot={{
+          nodes: [
+            { id: 20, left: 10, right: 30, height: 2, balance: 0 },
+            { id: 10, left: null, right: null, height: 1, balance: 0 },
+            { id: 30, left: null, right: null, height: 1, balance: 0 },
+          ],
+          edges: [
+            { from: 20, to: 10, side: 'L' },
+            { from: 20, to: 30, side: 'R' },
+          ],
+          activeNode: 20,
+          rotation: 'RR',
+        }}
+        operationType="ROTATE"
+      />,
+    );
+    expect(screen.getByTestId('tree-svg')).toBeInTheDocument();
+    expect(screen.getByText(/Rotation: RR/i)).toBeInTheDocument();
+    expect(screen.getByText('20')).toBeInTheDocument();
+
+    rerender(
+      <TreeRenderer
+        slug="binary-heap"
+        snapshot={{
+          array: [5, 15, 30],
+          activeIndices: [0],
+          nodes: [
+            { id: 0, val: 5, left: 1, right: 2 },
+            { id: 1, val: 15, left: null, right: null },
+            { id: 2, val: 30, left: null, right: null },
+          ],
+          edges: [
+            { from: 0, to: 1, side: 'L' },
+            { from: 0, to: 2, side: 'R' },
+          ],
+        }}
+        operationType="SWAP"
+      />,
+    );
+    expect(screen.getByText(/Heap Array Representation/i)).toBeInTheDocument();
+    expect(screen.getAllByText('5')).toHaveLength(2);
+  });
+
+  it('renders GraphRenderer with BFS traversal strips and Dijkstra distances', () => {
+    const { rerender } = render(
+      <GraphRenderer
+        slug="bfs"
+        snapshot={{
+          nodes: [0, 1, 2],
+          edges: [
+            { from: 0, to: 1 },
+            { from: 0, to: 2 },
+          ],
+          visited: [0, 1],
+          frontier: [2],
+          activeNode: 1,
+        }}
+        operationType="VISIT"
+      />,
+    );
+    expect(screen.getByTestId('graph-svg')).toBeInTheDocument();
+    expect(screen.getByText(/Visited/i)).toBeInTheDocument();
+    expect(screen.getByText(/Frontier Queue/i)).toBeInTheDocument();
+
+    rerender(
+      <GraphRenderer
+        slug="dijkstra"
+        snapshot={{
+          nodes: [0, 1, 2],
+          edges: [
+            { from: 0, to: 1, weight: 4 },
+            { from: 0, to: 2, weight: 1 },
+          ],
+          visited: [0],
+          frontier: [2, 1],
+          activeNode: 2,
+          activeEdge: [0, 2],
+          distances: { '0': 0, '2': 1 },
+        }}
+        operationType="ASSIGN"
+      />,
+    );
+    expect(screen.getByText(/Shortest Distances/i)).toBeInTheDocument();
+    expect(screen.getByText(/dist\[1\] = INF/i)).toBeInTheDocument();
+    expect(screen.getByText(/dist\[2\] = 1/i)).toBeInTheDocument();
+  });
+});

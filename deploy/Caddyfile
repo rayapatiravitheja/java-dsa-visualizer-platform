@@ -1,0 +1,30 @@
+{
+    email {$ACME_EMAIL:ops@algoviz.example.com}
+}
+
+{$DOMAIN_NAME} {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+
+    handle /api/* {
+        reverse_proxy backend:8080 {
+            flush_interval -1
+        }
+    }
+
+    handle /actuator/health {
+        reverse_proxy backend:8080
+    }
+
+    handle {
+        reverse_proxy frontend:80
+    }
+}

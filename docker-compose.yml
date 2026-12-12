@@ -1,0 +1,115 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: algoviz-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-algoviz}
+      POSTGRES_USER: ${POSTGRES_USER:-algoviz_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_postgres_password}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - algoviz_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-algoviz_user} -d ${POSTGRES_DB:-algoviz}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - algoviz-internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: algoviz-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - algoviz_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - algoviz-internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: algoviz-backend
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-algoviz}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-algoviz_user}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_postgres_password}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-change_me_local_dev_jwt_secret_key_at_least_32_bytes_long}
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+      ADMIN_BOOTSTRAP_USERNAME: ${ADMIN_BOOTSTRAP_USERNAME:-}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_DAILY_USER_LIMIT: ${AI_DAILY_USER_LIMIT:-25}
+      AI_DAILY_GLOBAL_LIMIT: ${AI_DAILY_GLOBAL_LIMIT:-500}
+    ports:
+      - "${BACKEND_HOST_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - algoviz-internal
+      - algoviz-edge
+
+  sandbox-worker:
+    build:
+      context: ./sandbox-worker
+      dockerfile: Dockerfile
+    container_name: algoviz-sandbox-worker
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SANDBOX_RUNTIME_IMAGE: ${SANDBOX_RUNTIME_IMAGE:-algoviz-java-runtime:21}
+      SANDBOX_MAX_CONCURRENT: ${SANDBOX_MAX_CONCURRENT:-2}
+      SANDBOX_COMPILE_TIMEOUT_MS: ${SANDBOX_COMPILE_TIMEOUT_MS:-10000}
+      SANDBOX_RUN_TIMEOUT_MS: ${SANDBOX_RUN_TIMEOUT_MS:-3000}
+      SANDBOX_MEMORY_MB: ${SANDBOX_MEMORY_MB:-256}
+      SANDBOX_CPUS: ${SANDBOX_CPUS:-0.5}
+      SANDBOX_PIDS_LIMIT: ${SANDBOX_PIDS_LIMIT:-64}
+      SANDBOX_SECCOMP_PROFILE: ${SANDBOX_SECCOMP_PROFILE:-/app/seccomp-jvm21.json}
+      SANDBOX_MAX_OUTPUT_BYTES: ${SANDBOX_MAX_OUTPUT_BYTES:-65536}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - algoviz-internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: algoviz-frontend
+    ports:
+      - "${FRONTEND_HOST_PORT:-5173}:80"
+    depends_on:
+      - backend
+    networks:
+      - algoviz-edge
+
+volumes:
+  algoviz_pg_data:
+  algoviz_redis_data:
+
+networks:
+  algoviz-internal:
+    driver: bridge
+  algoviz-edge:
+    driver: bridge

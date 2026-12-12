@@ -1,0 +1,2854 @@
+openapi: 3.0.3
+info:
+  title: AlgoViz Java REST & SSE API
+  version: 1.0.0
+  description: |
+    Complete OpenAPI 3.0.3 contract between the React 19 + TypeScript SPA and the
+    Java 21 + Spring Boot 3 modular monolith for AlgoViz Java.
+
+    ## Conventions
+    - **Authentication:** Bearer JWT access token (`Authorization: Bearer <token>`), paired with Redis-backed refresh token rotation.
+    - **Authorization:** Enforced via RBAC (`STUDENT`, `INSTRUCTOR`, `ADMIN`) and resource-ownership checks (`x-required-roles` documents role policy per operation).
+    - **Pagination:** Collection endpoints accept `page` (0-based), `size` (1..100, default 20), and `sort`, returning `PagedResponse`.
+    - **Rate Limits:** Auth, Java sandbox, and AI endpoints enforce Redis limits returning `429 Too Many Requests` with `Retry-After` and `X-RateLimit-*` headers.
+    - **Error Envelope:** All non-2xx JSON responses conform to `ErrorResponse` without leaking stack traces.
+
+servers:
+  - url: http://localhost:8080
+    description: Local Docker Compose / Development API
+  - url: https://api.algoviz.example.com
+    description: Production HTTPS Reverse Proxy Endpoint
+
+tags:
+  - name: Health
+    description: Service liveness and readiness endpoints [P0]
+  - name: Auth
+    description: Registration, login, refresh token rotation, logout, password change [P0]
+  - name: Users
+    description: Authenticated user profile management [P0]
+  - name: Learning
+    description: Published courses, topics, lessons, and completion tracking [P0]
+  - name: Algorithms
+    description: Algorithm catalog, deterministic TraceEvent generation, and DS Lab [P0/P1/P2]
+  - name: Executions
+    description: Isolated Java 21 sandbox execution, SSE/polling status, and drafts [P0]
+  - name: Challenges
+    description: Coding challenges, submissions, and verdict retrieval [P0]
+  - name: Assessments
+    description: Topic MCQ quizzes, submission grading, and attempts [P1]
+  - name: AI Tutor
+    description: Context-aware RAG tutoring with configurable quotas, caching, and fallback [P1/P2]
+  - name: Analytics & Gamification
+    description: Student progress, topic mastery [P0/P1], and P2 gamification/recommendations
+  - name: Instructor
+    description: Course, lesson, challenge, quiz authoring, and cohort metrics [P1]
+  - name: Admin
+    description: User/role governance, quota configuration, telemetry, and audit logs [P1]
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [Health]
+      summary: Public API liveness check
+      operationId: getHealth
+      security: []
+      x-required-roles: [PUBLIC]
+      responses:
+        '200':
+          description: Service operational
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatusResponse'
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new student account
+      description: Public self-registration strictly assigns role STUDENT (BR-001). Rate-limited per IP.
+      operationId: registerStudent
+      security: []
+      x-required-roles: [PUBLIC]
+      x-rate-limit: "10 requests / 15 minutes per IP (rl:auth:{ip})"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Student account registered
+          headers:
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user and issue JWT + refresh token
+      operationId: login
+      security: []
+      x-required-roles: [PUBLIC]
+      x-rate-limit: "15 requests / 15 minutes per IP (rl:auth:{ip})"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh token and issue a fresh JWT access token
+      operationId: refreshToken
+      security: []
+      x-required-roles: [PUBLIC]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token pair rotated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke current refresh token in Redis
+      operationId: logout
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '204':
+          description: Logged out and refresh token revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change current user password
+      operationId: changePassword
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Password updated
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      summary: Get authenticated user profile
+      operationId: getCurrentUserProfile
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      responses:
+        '200':
+          description: Current user profile (never includes passwordHash)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Users]
+      summary: Update permitted profile fields for authenticated user
+      operationId: updateCurrentUserProfile
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/courses:
+    get:
+      tags: [Learning]
+      summary: List published DSA courses
+      operationId: listPublishedCourses
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: difficulty
+          in: query
+          schema:
+            $ref: '#/components/schemas/CourseDifficulty'
+      responses:
+        '200':
+          description: Paginated list of published courses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedCourseSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/courses/{slug}:
+    get:
+      tags: [Learning]
+      summary: Get published course details with topics and lesson outlines
+      operationId: getCourseBySlug
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      responses:
+        '200':
+          description: Course detail with student completion state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/lessons/{slug}:
+    get:
+      tags: [Learning]
+      summary: Get published lesson content and reference Java snippet
+      operationId: getLessonBySlug
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      responses:
+        '200':
+          description: Lesson detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/lessons/{lessonId}/complete:
+    post:
+      tags: [Learning]
+      summary: Mark a published lesson as completed (idempotent)
+      operationId: completeLesson
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - name: lessonId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lesson completion recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonCompletionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/algorithms:
+    get:
+      tags: [Algorithms]
+      summary: List published algorithm visualizers and DS lab modules
+      operationId: listAlgorithms
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/AlgorithmCategory'
+        - name: isDsLab
+          in: query
+          schema:
+            type: boolean
+        - name: priorityTier
+          in: query
+          schema:
+            $ref: '#/components/schemas/PriorityTier'
+      responses:
+        '200':
+          description: Published algorithm catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlgorithmSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/algorithms/{slug}:
+    get:
+      tags: [Algorithms]
+      summary: Get algorithm metadata, reference Java 21 code, and input bounds
+      operationId: getAlgorithmBySlug
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      responses:
+        '200':
+          description: Algorithm specification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlgorithmDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/algorithms/{slug}/trace:
+    post:
+      tags: [Algorithms]
+      summary: Generate deterministic TraceEvent sequence for validated custom input
+      operationId: generateAlgorithmTrace
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TraceRequest'
+      responses:
+        '200':
+          description: Ordered trace steps synchronized to Java reference snippet lines
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TraceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /api/v1/ds-lab/{structure}/step:
+    post:
+      tags: [Algorithms]
+      summary: Execute a stateful Data Structures Lab operation and emit TraceEvents
+      operationId: executeDsLabOperation
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - name: structure
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [stack, queue, linked-list, bst, heap, avl]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DsLabOperationRequest'
+      responses:
+        '200':
+          description: Resulting data structure state and synchronized TraceStep sequence
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TraceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/executions:
+    post:
+      tags: [Executions]
+      summary: Enqueue a freeform Java 21 program for isolated Docker sandbox execution
+      operationId: submitFreeformExecution
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      x-rate-limit: "10 jobs / minute, 60 jobs / hour per user (rl:exec:{userId})"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FreeformExecutionRequest'
+      responses:
+        '202':
+          description: Execution job accepted and queued in Redis
+          headers:
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionAcceptedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/executions/{jobId}:
+    get:
+      tags: [Executions]
+      summary: Poll execution job status and bounded output (owner or ADMIN only)
+      operationId: getExecutionJob
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/JobIdParam'
+      responses:
+        '200':
+          description: Job status and result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutionJobResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/executions/{jobId}/events:
+    get:
+      tags: [Executions]
+      summary: Stream execution status transitions via Server-Sent Events (owner or ADMIN only)
+      operationId: streamExecutionEvents
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/JobIdParam'
+      responses:
+        '200':
+          description: SSE stream emitting job status events until terminal state
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/drafts:
+    get:
+      tags: [Executions]
+      summary: Retrieve saved Java editor draft for sandbox or challenge
+      operationId: getCodeDraft
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - name: contextType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [SANDBOX, CHALLENGE]
+        - name: challengeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Saved draft (or empty template state)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeDraftResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Executions]
+      summary: Upsert Java editor draft
+      operationId: upsertCodeDraft
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertCodeDraftRequest'
+      responses:
+        '200':
+          description: Draft saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeDraftResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/challenges:
+    get:
+      tags: [Challenges]
+      summary: List published coding challenges with optional topic and difficulty filters
+      operationId: listChallenges
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: topicSlug
+          in: query
+          schema:
+            type: string
+        - name: difficulty
+          in: query
+          schema:
+            $ref: '#/components/schemas/ChallengeDifficulty'
+      responses:
+        '200':
+          description: Paginated coding challenges
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedChallengeSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/challenges/{slug}:
+    get:
+      tags: [Challenges]
+      summary: Get published challenge details and public sample test cases only (BR-003)
+      operationId: getChallengeBySlug
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      responses:
+        '200':
+          description: Challenge detail (hidden test cases strictly excluded)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChallengeDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/challenges/{slug}/submit:
+    post:
+      tags: [Challenges]
+      summary: Submit Java 21 solution for isolated public + hidden test grading
+      operationId: submitChallengeSolution
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      x-rate-limit: "10 submissions / minute, 60 / hour per user (rl:exec:{userId})"
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeSubmitRequest'
+      responses:
+        '202':
+          description: Submission queued for isolated grading
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionAcceptedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/challenges/{slug}/submissions:
+    get:
+      tags: [Challenges]
+      summary: List authenticated user's submissions for a challenge
+      operationId: listChallengeSubmissions
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: Paginated submissions belonging strictly to current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedChallengeSubmissionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/assessments/{slug}:
+    get:
+      tags: [Assessments]
+      summary: Get published topic MCQ quiz without answer keys (P1)
+      operationId: getAssessmentBySlug
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      responses:
+        '200':
+          description: Quiz questions without correctOptionId or explanations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/assessments/{slug}/submit:
+    post:
+      tags: [Assessments]
+      summary: Submit MCQ answers for instant grading and explanations (P1)
+      operationId: submitAssessment
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuizSubmitRequest'
+      responses:
+        '200':
+          description: Graded quiz attempt with answer keys and explanations
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizAttemptResultResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/assessments/{slug}/attempts:
+    get:
+      tags: [Assessments]
+      summary: List current student's quiz attempts (P1)
+      operationId: listAssessmentAttempts
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/SlugParam'
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: Paginated quiz attempts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedQuizAttemptResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/ai/tutor/ask:
+    post:
+      tags: [AI Tutor]
+      summary: Ask context-aware AI Tutor (RAG-grounded with cache, quotas & graceful fallback)
+      operationId: askAiTutor
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      x-rate-limit: "Configurable per-user & global daily quotas; degrades to FallbackAiTutorProvider when exhausted"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiTutorAskRequest'
+      responses:
+        '200':
+          description: Grounded tutor response (live Gemini, Redis cache hit, or deterministic fallback)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiTutorResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/ai/tutor/quota:
+    get:
+      tags: [AI Tutor]
+      summary: Get authenticated student's remaining daily AI quota (P1)
+      operationId: getAiQuotaStatus
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      responses:
+        '200':
+          description: Remaining AI calls and reset timestamp
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiQuotaStatusResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/analytics/me/summary:
+    get:
+      tags: [Analytics & Gamification]
+      summary: Get student dashboard progress summary [P0]
+      operationId: getMyProgressSummary
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      responses:
+        '200':
+          description: Completed lessons, solved challenges, and recent activity
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentProgressSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/analytics/me/topics:
+    get:
+      tags: [Analytics & Gamification]
+      summary: Get topic-wise mastery breakdown [P1]
+      operationId: getMyTopicMastery
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      responses:
+        '200':
+          description: Per-topic mastery scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TopicMasteryItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/analytics/me/recommendations:
+    get:
+      tags: [Analytics & Gamification]
+      summary: Get personalized weakest-topic recommendations [P2]
+      operationId: getMyRecommendations
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      responses:
+        '200':
+          description: Prioritized recommended next topics/lessons
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TopicRecommendation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/gamification/me:
+    get:
+      tags: [Analytics & Gamification]
+      summary: Get XP, streak, and earned achievement badges [P2]
+      operationId: getMyGamificationStats
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      responses:
+        '200':
+          description: User XP, streaks, and badges
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GamificationProfileResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/gamification/leaderboard:
+    get:
+      tags: [Analytics & Gamification]
+      summary: Get opt-in XP leaderboard [P2]
+      operationId: getLeaderboard
+      x-required-roles: [STUDENT, INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: Paginated opt-in leaderboard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedLeaderboardResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/instructor/courses:
+    get:
+      tags: [Instructor]
+      summary: List all courses (including drafts) for instructor authoring [P1]
+      operationId: listInstructorCourses
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          description: Instructor course list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedCourseSummaryResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Instructor]
+      summary: Create a new draft course [P1]
+      operationId: createCourse
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertCourseRequest'
+      responses:
+        '201':
+          description: Draft course created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/instructor/courses/{id}:
+    put:
+      tags: [Instructor]
+      summary: Update course metadata [P1]
+      operationId: updateCourse
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertCourseRequest'
+      responses:
+        '200':
+          description: Course updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseSummary'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructor/courses/{id}/publish:
+    patch:
+      tags: [Instructor]
+      summary: Toggle course DRAFT/PUBLISHED status and evict Redis cache [P1]
+      operationId: setCoursePublishStatus
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishStatusRequest'
+      responses:
+        '200':
+          description: Publish status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseSummary'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructor/topics:
+    post:
+      tags: [Instructor]
+      summary: Create a draft topic inside a course [P1]
+      operationId: createTopic
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertTopicRequest'
+      responses:
+        '201':
+          description: Draft topic created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicWithLessons'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/instructor/topics/{id}:
+    put:
+      tags: [Instructor]
+      summary: Update topic metadata and publish status [P1]
+      operationId: updateTopic
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertTopicRequest'
+      responses:
+        '200':
+          description: Topic updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicWithLessons'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructor/lessons:
+    post:
+      tags: [Instructor]
+      summary: Create a draft lesson and index RAG chunks [P1]
+      operationId: createLesson
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertLessonRequest'
+      responses:
+        '201':
+          description: Draft lesson created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/instructor/lessons/{id}:
+    put:
+      tags: [Instructor]
+      summary: Update lesson content and refresh RAG chunks [P1]
+      operationId: updateLesson
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertLessonRequest'
+      responses:
+        '200':
+          description: Lesson updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetailResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructor/lessons/{id}/publish:
+    patch:
+      tags: [Instructor]
+      summary: Toggle lesson publish status [P1]
+      operationId: setLessonPublishStatus
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishStatusRequest'
+      responses:
+        '200':
+          description: Lesson status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetailResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/instructor/challenges:
+    post:
+      tags: [Instructor]
+      summary: Create a draft coding challenge with public and hidden test cases [P1]
+      operationId: createChallenge
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertChallengeRequest'
+      responses:
+        '201':
+          description: Challenge created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorChallengeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/instructor/challenges/{id}:
+    put:
+      tags: [Instructor]
+      summary: Update coding challenge and test cases [P1]
+      operationId: updateChallenge
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertChallengeRequest'
+      responses:
+        '200':
+          description: Challenge updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorChallengeResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructor/challenges/{id}/publish:
+    patch:
+      tags: [Instructor]
+      summary: Publish challenge (requires >= 1 public test case) [P1]
+      operationId: setChallengePublishStatus
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishStatusRequest'
+      responses:
+        '200':
+          description: Challenge status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructorChallengeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/instructor/assessments:
+    post:
+      tags: [Instructor]
+      summary: Create a draft MCQ assessment [P1]
+      operationId: createAssessment
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertQuizRequest'
+      responses:
+        '201':
+          description: Draft quiz created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizSummaryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/instructor/assessments/{id}:
+    put:
+      tags: [Instructor]
+      summary: Update MCQ assessment and questions [P1]
+      operationId: updateAssessment
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertQuizRequest'
+      responses:
+        '200':
+          description: Quiz updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizSummaryResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructor/assessments/{id}/publish:
+    patch:
+      tags: [Instructor]
+      summary: Toggle MCQ assessment publish status [P1]
+      operationId: setAssessmentPublishStatus
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/IdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishStatusRequest'
+      responses:
+        '200':
+          description: Quiz status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizSummaryResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/instructor/analytics/cohort:
+    get:
+      tags: [Instructor]
+      summary: Get aggregate cohort completion, pass rates, and quiz averages [P1]
+      operationId: getCohortAnalytics
+      x-required-roles: [INSTRUCTOR, ADMIN]
+      responses:
+        '200':
+          description: Aggregate cohort metrics (no private user PII)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CohortAnalyticsResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/users:
+    get:
+      tags: [Admin]
+      summary: Search and paginate platform users [P1]
+      operationId: listAdminUsers
+      x-required-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: active
+          in: query
+          schema:
+            type: boolean
+        - name: query
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Paginated users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedUserProfileResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/users/instructors:
+    post:
+      tags: [Admin]
+      summary: Provision a new INSTRUCTOR account [P1]
+      operationId: provisionInstructor
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Instructor account provisioned and audited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/users/{userId}/role:
+    patch:
+      tags: [Admin]
+      summary: Update a user's role (blocks self-demotion / last-admin lockout) [P1]
+      operationId: updateUserRole
+      x-required-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRoleRequest'
+      responses:
+        '200':
+          description: User role updated and logged in audit_logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/users/{userId}/status:
+    patch:
+      tags: [Admin]
+      summary: Activate or suspend user account (revokes Redis refresh tokens on suspend) [P1]
+      operationId: updateUserStatus
+      x-required-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserStatusRequest'
+      responses:
+        '200':
+          description: Account status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/admin/quotas:
+    get:
+      tags: [Admin]
+      summary: Get configurable AI quota settings [P1]
+      operationId: getQuotaConfig
+      x-required-roles: [ADMIN]
+      responses:
+        '200':
+          description: Current AI quota configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiQuotaConfigDto'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Admin]
+      summary: Update configurable AI quota settings and audit change [P1]
+      operationId: updateQuotaConfig
+      x-required-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAiQuotaConfigRequest'
+      responses:
+        '200':
+          description: Quota configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiQuotaConfigDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/telemetry:
+    get:
+      tags: [Admin]
+      summary: Inspect system health, sandbox job counters, and AI fallback/cache metrics [P1]
+      operationId: getSystemTelemetry
+      x-required-roles: [ADMIN]
+      responses:
+        '200':
+          description: Operational telemetry snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemTelemetryResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: Query paginated immutable audit logs [P1]
+      operationId: listAuditLogs
+      x-required-roles: [ADMIN]
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+        - name: action
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated audit events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedAuditLogResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  headers:
+    RateLimitRemaining:
+      description: Remaining requests in active window
+      schema:
+        type: integer
+    RetryAfterSeconds:
+      description: Seconds until rate-limit window resets
+      schema:
+        type: integer
+
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    SizeParam:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SlugParam:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9-]+$'
+        maxLength: 120
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserIdParam:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    JobIdParam:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation or malformed request error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, invalid, or expired authentication credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Insufficient role permissions or resource ownership violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Requested resource not found or unpublished
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Resource uniqueness conflict or state guard violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Semantic constraint violation (e.g., trace step limit exceeded)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfterSeconds'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: Downstream execution queue temporarily saturated
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    UserRole:
+      type: string
+      enum: [STUDENT, INSTRUCTOR, ADMIN]
+    PublishStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED]
+    PriorityTier:
+      type: string
+      enum: [P0, P1, P2]
+    CourseDifficulty:
+      type: string
+      enum: [BEGINNER, INTERMEDIATE, ADVANCED]
+    ChallengeDifficulty:
+      type: string
+      enum: [EASY, MEDIUM, HARD]
+    AlgorithmCategory:
+      type: string
+      enum: [SORTING, SEARCHING, LINEAR_DS, TREE, GRAPH]
+    ExecutionStatus:
+      type: string
+      enum:
+        - QUEUED
+        - COMPILING
+        - RUNNING
+        - COMPLETED
+        - COMPILE_ERROR
+        - WRONG_ANSWER
+        - RUNTIME_ERROR
+        - TIMEOUT
+        - SECURITY_VIOLATION
+    AiTutorMode:
+      type: string
+      enum: [EXPLAIN_CODE, EXPLAIN_ALGORITHM, HINT, DEBUG_ERROR, GENERATE_PRACTICE_QUESTION]
+    AiProviderUsed:
+      type: string
+      enum: [GEMINI, CACHE, FALLBACK]
+
+    ErrorResponse:
+      type: object
+      required: [code, message, timestamp, correlationId, path]
+      properties:
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+        path:
+          type: string
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            required: [field, reason]
+            properties:
+              field:
+                type: string
+              reason:
+                type: string
+
+    HealthStatusResponse:
+      type: object
+      required: [status, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [UP, DEGRADED]
+        timestamp:
+          type: string
+          format: date-time
+
+    RegisterRequest:
+      type: object
+      required: [email, username, displayName, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[a-zA-Z0-9_]+$'
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+
+    LoginRequest:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier:
+          type: string
+          description: Email or username
+          minLength: 3
+          maxLength: 255
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+          minLength: 20
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+
+    AuthTokenResponse:
+      type: object
+      required: [accessToken, refreshToken, tokenType, expiresInSeconds, user]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresInSeconds:
+          type: integer
+        user:
+          $ref: '#/components/schemas/UserProfileResponse'
+
+    UserProfileResponse:
+      type: object
+      required: [id, email, username, displayName, role, active, themePreference, dailyGoalMinutes, leaderboardOptIn, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        displayName:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        role:
+          $ref: '#/components/schemas/UserRole'
+        active:
+          type: boolean
+        themePreference:
+          type: string
+          enum: [LIGHT, DARK, SYSTEM]
+        dailyGoalMinutes:
+          type: integer
+        leaderboardOptIn:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          minLength: 2
+          maxLength: 100
+        bio:
+          type: string
+          maxLength: 1000
+        themePreference:
+          type: string
+          enum: [LIGHT, DARK, SYSTEM]
+        dailyGoalMinutes:
+          type: integer
+          minimum: 5
+          maximum: 480
+        leaderboardOptIn:
+          type: boolean
+
+    CourseSummary:
+      type: object
+      required: [id, slug, title, description, difficulty, sortOrder, status, topicCount, lessonCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/CourseDifficulty'
+        sortOrder:
+          type: integer
+        status:
+          $ref: '#/components/schemas/PublishStatus'
+        topicCount:
+          type: integer
+        lessonCount:
+          type: integer
+        completedLessonCount:
+          type: integer
+
+    CourseDetailResponse:
+      type: object
+      required: [course, topics]
+      properties:
+        course:
+          $ref: '#/components/schemas/CourseSummary'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopicWithLessons'
+
+    TopicWithLessons:
+      type: object
+      required: [id, slug, title, description, sortOrder, lessons]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        sortOrder:
+          type: integer
+        lessons:
+          type: array
+          items:
+            $ref: '#/components/schemas/LessonSummary'
+
+    LessonSummary:
+      type: object
+      required: [id, slug, title, sortOrder, completed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        sortOrder:
+          type: integer
+        linkedAlgorithmSlug:
+          type: string
+          nullable: true
+        completed:
+          type: boolean
+
+    LessonDetailResponse:
+      type: object
+      required: [id, topicId, slug, title, contentMarkdown, referenceJavaCode, status, completed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        topicId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        contentMarkdown:
+          type: string
+        timeComplexity:
+          type: string
+          nullable: true
+        spaceComplexity:
+          type: string
+          nullable: true
+        referenceJavaCode:
+          type: string
+        linkedAlgorithmSlug:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/PublishStatus'
+        completed:
+          type: boolean
+
+    LessonCompletionResponse:
+      type: object
+      required: [lessonId, completed, completedAt]
+      properties:
+        lessonId:
+          type: string
+          format: uuid
+        completed:
+          type: boolean
+        completedAt:
+          type: string
+          format: date-time
+
+    AlgorithmSummary:
+      type: object
+      required: [slug, name, category, priorityTier, timeComplexity, spaceComplexity, isDsLab]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/AlgorithmCategory'
+        priorityTier:
+          $ref: '#/components/schemas/PriorityTier'
+        timeComplexity:
+          type: string
+        spaceComplexity:
+          type: string
+        isDsLab:
+          type: boolean
+
+    AlgorithmDetailResponse:
+      type: object
+      required: [slug, name, category, priorityTier, description, timeComplexity, spaceComplexity, referenceJavaCode, defaultInput, maxInputSize, isDsLab]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/AlgorithmCategory'
+        priorityTier:
+          $ref: '#/components/schemas/PriorityTier'
+        description:
+          type: string
+        timeComplexity:
+          type: string
+        spaceComplexity:
+          type: string
+        referenceJavaCode:
+          type: string
+        defaultInput:
+          type: object
+          additionalProperties: true
+        maxInputSize:
+          type: integer
+        isDsLab:
+          type: boolean
+
+    TraceRequest:
+      type: object
+      properties:
+        arrayInput:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: integer
+            minimum: -9999
+            maximum: 9999
+        targetValue:
+          type: integer
+          nullable: true
+        graphInput:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    DsLabOperationRequest:
+      type: object
+      required: [operation]
+      properties:
+        operation:
+          type: string
+          enum: [PUSH, POP, ENQUEUE, DEQUEUE, INSERT_HEAD, INSERT_TAIL, DELETE_VALUE, INSERT_NODE, EXTRACT_ROOT, SEARCH]
+        value:
+          type: integer
+          nullable: true
+        currentState:
+          type: object
+          additionalProperties: true
+
+    TraceStep:
+      type: object
+      required: [stepIndex, operationType, activeLine, stateSnapshot, variables, explanation, metrics]
+      properties:
+        stepIndex:
+          type: integer
+          minimum: 0
+        operationType:
+          type: string
+          enum: [COMPARE, SWAP, ASSIGN, HIGHLIGHT, VISIT, ENQUEUE, DEQUEUE, ROTATE, FOUND, NOT_FOUND, DONE]
+        activeLine:
+          type: integer
+          minimum: 1
+        stateSnapshot:
+          type: object
+          additionalProperties: true
+        variables:
+          type: object
+          additionalProperties: true
+        explanation:
+          type: string
+        metrics:
+          type: object
+          required: [comparisons, swaps, steps]
+          properties:
+            comparisons:
+              type: integer
+            swaps:
+              type: integer
+            steps:
+              type: integer
+
+    TraceResponse:
+      type: object
+      required: [algorithmSlug, referenceJavaCode, totalSteps, steps]
+      properties:
+        algorithmSlug:
+          type: string
+        referenceJavaCode:
+          type: string
+        totalSteps:
+          type: integer
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceStep'
+
+    FreeformExecutionRequest:
+      type: object
+      required: [sourceCode]
+      properties:
+        sourceCode:
+          type: string
+          minLength: 1
+          maxLength: 65536
+        stdinPayload:
+          type: string
+          maxLength: 32768
+          nullable: true
+
+    ExecutionAcceptedResponse:
+      type: object
+      required: [jobId, status, sseUrl, pollUrl]
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ExecutionStatus'
+        sseUrl:
+          type: string
+        pollUrl:
+          type: string
+
+    ExecutionJobResponse:
+      type: object
+      required: [jobId, jobType, status, createdAt]
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        jobType:
+          type: string
+          enum: [FREEFORM, CHALLENGE]
+        status:
+          $ref: '#/components/schemas/ExecutionStatus'
+        stdout:
+          type: string
+          nullable: true
+        stderr:
+          type: string
+          nullable: true
+        compileError:
+          type: string
+          nullable: true
+        exitCode:
+          type: integer
+          nullable: true
+        executionTimeMs:
+          type: integer
+          nullable: true
+        verdictSummary:
+          type: object
+          nullable: true
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    CodeDraftResponse:
+      type: object
+      required: [contextType, sourceCode]
+      properties:
+        contextType:
+          type: string
+          enum: [SANDBOX, CHALLENGE]
+        challengeId:
+          type: string
+          format: uuid
+          nullable: true
+        sourceCode:
+          type: string
+        stdinPayload:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    UpsertCodeDraftRequest:
+      type: object
+      required: [contextType, sourceCode]
+      properties:
+        contextType:
+          type: string
+          enum: [SANDBOX, CHALLENGE]
+        challengeId:
+          type: string
+          format: uuid
+          nullable: true
+        sourceCode:
+          type: string
+          maxLength: 65536
+        stdinPayload:
+          type: string
+          maxLength: 32768
+          nullable: true
+
+    ChallengeSummary:
+      type: object
+      required: [id, slug, title, difficulty, topicSlug, solved]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/ChallengeDifficulty'
+        topicSlug:
+          type: string
+        solved:
+          type: boolean
+
+    PublicTestCase:
+      type: object
+      required: [ordinal, inputPayload, expectedOutput]
+      properties:
+        ordinal:
+          type: integer
+        inputPayload:
+          type: string
+        expectedOutput:
+          type: string
+        explanation:
+          type: string
+          nullable: true
+
+    ChallengeDetailResponse:
+      type: object
+      required: [id, slug, title, descriptionMarkdown, difficulty, starterCode, methodSignature, timeLimitMs, memoryLimitMb, publicTestCases]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        descriptionMarkdown:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/ChallengeDifficulty'
+        starterCode:
+          type: string
+        methodSignature:
+          type: string
+        timeLimitMs:
+          type: integer
+        memoryLimitMb:
+          type: integer
+        publicTestCases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicTestCase'
+
+    ChallengeSubmitRequest:
+      type: object
+      required: [sourceCode]
+      properties:
+        sourceCode:
+          type: string
+          minLength: 1
+          maxLength: 65536
+
+    SubmissionAcceptedResponse:
+      type: object
+      required: [submissionId, jobId, verdict]
+      properties:
+        submissionId:
+          type: string
+          format: uuid
+        jobId:
+          type: string
+          format: uuid
+        verdict:
+          type: string
+          enum: [PENDING]
+
+    ChallengeSubmissionItem:
+      type: object
+      required: [id, executionJobId, verdict, passedTests, totalTests, submittedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        executionJobId:
+          type: string
+          format: uuid
+        verdict:
+          type: string
+        passedTests:
+          type: integer
+        totalTests:
+          type: integer
+        executionTimeMs:
+          type: integer
+          nullable: true
+        submittedAt:
+          type: string
+          format: date-time
+
+    QuizSummaryResponse:
+      type: object
+      required: [id, slug, title, passingScorePct, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        passingScorePct:
+          type: integer
+        status:
+          $ref: '#/components/schemas/PublishStatus'
+
+    QuizDetailResponse:
+      type: object
+      required: [id, slug, title, passingScorePct, questions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        passingScorePct:
+          type: integer
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, ordinal, questionMarkdown, options]
+            properties:
+              id:
+                type: string
+                format: uuid
+              ordinal:
+                type: integer
+              questionMarkdown:
+                type: string
+              options:
+                type: array
+                items:
+                  type: object
+                  required: [id, text]
+                  properties:
+                    id:
+                      type: string
+                    text:
+                      type: string
+
+    QuizSubmitRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+
+    QuizAttemptResultResponse:
+      type: object
+      required: [attemptId, scorePct, correctCount, totalQuestions, passed, submittedAt, feedback]
+      properties:
+        attemptId:
+          type: string
+          format: uuid
+        scorePct:
+          type: integer
+        correctCount:
+          type: integer
+        totalQuestions:
+          type: integer
+        passed:
+          type: boolean
+        submittedAt:
+          type: string
+          format: date-time
+        feedback:
+          type: array
+          items:
+            type: object
+            required: [questionId, selectedOptionId, correctOptionId, isCorrect, explanationMarkdown]
+            properties:
+              questionId:
+                type: string
+                format: uuid
+              selectedOptionId:
+                type: string
+              correctOptionId:
+                type: string
+              isCorrect:
+                type: boolean
+              explanationMarkdown:
+                type: string
+
+    AiTutorAskRequest:
+      type: object
+      required: [mode, prompt]
+      properties:
+        mode:
+          $ref: '#/components/schemas/AiTutorMode'
+        prompt:
+          type: string
+          minLength: 3
+          maxLength: 4000
+        lessonId:
+          type: string
+          format: uuid
+          nullable: true
+        challengeId:
+          type: string
+          format: uuid
+          nullable: true
+        algorithmSlug:
+          type: string
+          nullable: true
+        codeSnippet:
+          type: string
+          maxLength: 16384
+          nullable: true
+        errorMessage:
+          type: string
+          maxLength: 4096
+          nullable: true
+
+    AiTutorResponse:
+      type: object
+      required: [answerMarkdown, providerUsed, fallbackUsed, remainingUserDailyQuota]
+      properties:
+        answerMarkdown:
+          type: string
+        providerUsed:
+          $ref: '#/components/schemas/AiProviderUsed'
+        fallbackUsed:
+          type: boolean
+        referencedSources:
+          type: array
+          items:
+            type: string
+        remainingUserDailyQuota:
+          type: integer
+
+    AiQuotaStatusResponse:
+      type: object
+      required: [dailyLimit, usedToday, remainingToday, aiEnabled, resetsAt]
+      properties:
+        dailyLimit:
+          type: integer
+        usedToday:
+          type: integer
+        remainingToday:
+          type: integer
+        aiEnabled:
+          type: boolean
+        resetsAt:
+          type: string
+          format: date-time
+
+    StudentProgressSummaryResponse:
+      type: object
+      required: [completedLessons, totalLessons, solvedChallenges, totalChallenges, recentActivities]
+      properties:
+        completedLessons:
+          type: integer
+        totalLessons:
+          type: integer
+        solvedChallenges:
+          type: integer
+        totalChallenges:
+          type: integer
+        recentActivities:
+          type: array
+          items:
+            type: object
+            required: [type, title, timestamp]
+            properties:
+              type:
+                type: string
+              title:
+                type: string
+              timestamp:
+                type: string
+                format: date-time
+
+    TopicMasteryItem:
+      type: object
+      required: [topicSlug, topicTitle, masteryPct, lessonsPct, challengesPct, quizBestPct]
+      properties:
+        topicSlug:
+          type: string
+        topicTitle:
+          type: string
+        masteryPct:
+          type: number
+          format: double
+        lessonsPct:
+          type: number
+          format: double
+        challengesPct:
+          type: number
+          format: double
+        quizBestPct:
+          type: number
+          format: double
+          nullable: true
+
+    TopicRecommendation:
+      type: object
+      required: [topicSlug, topicTitle, reason, currentMasteryPct]
+      properties:
+        topicSlug:
+          type: string
+        topicTitle:
+          type: string
+        reason:
+          type: string
+        currentMasteryPct:
+          type: number
+          format: double
+
+    GamificationProfileResponse:
+      type: object
+      required: [totalXp, currentStreakDays, longestStreakDays, badges]
+      properties:
+        totalXp:
+          type: integer
+        currentStreakDays:
+          type: integer
+        longestStreakDays:
+          type: integer
+        badges:
+          type: array
+          items:
+            type: object
+            required: [code, name, description, awardedAt]
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+              awardedAt:
+                type: string
+                format: date-time
+
+    UpsertCourseRequest:
+      type: object
+      required: [slug, title, description, difficulty, sortOrder]
+      properties:
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          maxLength: 100
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/CourseDifficulty'
+        sortOrder:
+          type: integer
+
+    UpsertTopicRequest:
+      type: object
+      required: [courseId, slug, title, description, sortOrder]
+      properties:
+        courseId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          maxLength: 100
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        sortOrder:
+          type: integer
+        status:
+          $ref: '#/components/schemas/PublishStatus'
+
+    UpsertLessonRequest:
+      type: object
+      required: [topicId, slug, title, contentMarkdown, referenceJavaCode, sortOrder]
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          maxLength: 120
+        title:
+          type: string
+          maxLength: 200
+        contentMarkdown:
+          type: string
+        timeComplexity:
+          type: string
+          nullable: true
+        spaceComplexity:
+          type: string
+          nullable: true
+        referenceJavaCode:
+          type: string
+        linkedAlgorithmSlug:
+          type: string
+          nullable: true
+        sortOrder:
+          type: integer
+
+    UpsertChallengeRequest:
+      type: object
+      required: [topicId, slug, title, descriptionMarkdown, difficulty, starterCode, methodSignature, testCases]
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          maxLength: 120
+        title:
+          type: string
+          maxLength: 200
+        descriptionMarkdown:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/ChallengeDifficulty'
+        starterCode:
+          type: string
+        methodSignature:
+          type: string
+        timeLimitMs:
+          type: integer
+          minimum: 500
+          maximum: 10000
+          default: 3000
+        memoryLimitMb:
+          type: integer
+          minimum: 64
+          maximum: 512
+          default: 256
+        testCases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [ordinal, inputPayload, expectedOutput, isHidden]
+            properties:
+              ordinal:
+                type: integer
+              inputPayload:
+                type: string
+              expectedOutput:
+                type: string
+              isHidden:
+                type: boolean
+              explanation:
+                type: string
+                nullable: true
+
+    InstructorChallengeResponse:
+      type: object
+      required: [id, slug, title, status, testCasesCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        status:
+          $ref: '#/components/schemas/PublishStatus'
+        testCasesCount:
+          type: integer
+
+    UpsertQuizRequest:
+      type: object
+      required: [topicId, slug, title, passingScorePct, questions]
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+        title:
+          type: string
+        passingScorePct:
+          type: integer
+          minimum: 1
+          maximum: 100
+        questions:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [ordinal, questionMarkdown, options, correctOptionId, explanationMarkdown]
+            properties:
+              ordinal:
+                type: integer
+              questionMarkdown:
+                type: string
+              options:
+                type: array
+                minItems: 2
+                items:
+                  type: object
+                  required: [id, text]
+                  properties:
+                    id:
+                      type: string
+                    text:
+                      type: string
+              correctOptionId:
+                type: string
+              explanationMarkdown:
+                type: string
+
+    PublishStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/PublishStatus'
+
+    CohortAnalyticsResponse:
+      type: object
+      required: [totalStudents, averageLessonCompletionPct, challengeAcceptanceRatePct, averageQuizScorePct]
+      properties:
+        totalStudents:
+          type: integer
+        averageLessonCompletionPct:
+          type: number
+          format: double
+        challengeAcceptanceRatePct:
+          type: number
+          format: double
+        averageQuizScorePct:
+          type: number
+          format: double
+
+    UpdateUserRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    UpdateUserStatusRequest:
+      type: object
+      required: [active]
+      properties:
+        active:
+          type: boolean
+
+    AiQuotaConfigDto:
+      type: object
+      required: [dailyUserLimit, dailyGlobalLimit, maxPromptChars, cacheTtlSeconds, aiEnabled]
+      properties:
+        dailyUserLimit:
+          type: integer
+        dailyGlobalLimit:
+          type: integer
+        maxPromptChars:
+          type: integer
+        cacheTtlSeconds:
+          type: integer
+        aiEnabled:
+          type: boolean
+
+    UpdateAiQuotaConfigRequest:
+      type: object
+      required: [dailyUserLimit, dailyGlobalLimit, maxPromptChars, cacheTtlSeconds, aiEnabled]
+      properties:
+        dailyUserLimit:
+          type: integer
+          minimum: 0
+        dailyGlobalLimit:
+          type: integer
+          minimum: 0
+        maxPromptChars:
+          type: integer
+          minimum: 200
+          maximum: 16000
+        cacheTtlSeconds:
+          type: integer
+          minimum: 60
+        aiEnabled:
+          type: boolean
+
+    SystemTelemetryResponse:
+      type: object
+      required: [apiStatus, postgresStatus, redisStatus, sandboxQueueDepth, aiCallsToday, aiFallbackCountToday]
+      properties:
+        apiStatus:
+          type: string
+        postgresStatus:
+          type: string
+        redisStatus:
+          type: string
+        sandboxQueueDepth:
+          type: integer
+        aiCallsToday:
+          type: integer
+        aiFallbackCountToday:
+          type: integer
+
+    AuditLogItem:
+      type: object
+      required: [id, action, targetType, targetId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorUserId:
+          type: string
+          format: uuid
+          nullable: true
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
+        detailsJson:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+
+    PagedCourseSummaryResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/CourseSummary'
+
+    PagedChallengeSummaryResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChallengeSummary'
+
+    PagedChallengeSubmissionResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChallengeSubmissionItem'
+
+    PagedQuizAttemptResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/QuizAttemptResultResponse'
+
+    PagedLeaderboardResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                type: object
+                required: [rank, displayName, totalXp, currentStreakDays]
+                properties:
+                  rank:
+                    type: integer
+                  displayName:
+                    type: string
+                  totalXp:
+                    type: integer
+                  currentStreakDays:
+                    type: integer
+
+    PagedUserProfileResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/UserProfileResponse'
+
+    PagedAuditLogResponse:
+      allOf:
+        - $ref: '#/components/schemas/PagedMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/AuditLogItem'
+
+    PagedMeta:
+      type: object
+      required: [page, size, totalElements, totalPages, hasNext]
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+        totalPages:
+          type: integer
+        hasNext:
+          type: boolean
