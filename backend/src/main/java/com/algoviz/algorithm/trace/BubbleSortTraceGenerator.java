@@ -44,6 +44,16 @@ public class BubbleSortTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public Boolean stable() {
+        return true;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 1;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P0;
     }

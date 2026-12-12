@@ -32,7 +32,12 @@ public class LinearSearchTraceGenerator implements TraceGenerator {
 
     @Override
     public AlgorithmCategory category() {
-        return AlgorithmCategory.SEARCHING;
+        return AlgorithmCategory.ARRAYS_TECHNIQUES;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 1;
     }
 
     @Override

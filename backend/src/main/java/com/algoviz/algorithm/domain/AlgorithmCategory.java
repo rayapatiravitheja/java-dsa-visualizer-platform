@@ -1,9 +1,20 @@
 package com.algoviz.algorithm.domain;
 
 public enum AlgorithmCategory {
+    ARRAYS_TECHNIQUES,
     SORTING,
-    SEARCHING,
-    LINEAR_DS,
+    STRINGS,
+    LINKED_LIST,
+    STACK_QUEUE,
     TREE,
-    GRAPH
+    GRAPH,
+    DYNAMIC_PROGRAMMING,
+    GREEDY,
+    BACKTRACKING,
+    BIT_MANIPULATION,
+    MATHEMATICAL,
+    COMPUTATIONAL_GEOMETRY,
+    CONCURRENCY_ADVANCED,
+    SEARCHING,
+    LINEAR_DS
 }

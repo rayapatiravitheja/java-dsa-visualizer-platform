@@ -43,6 +43,16 @@ public class SelectionSortTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public Boolean stable() {
+        return false;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 2;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P0;
     }

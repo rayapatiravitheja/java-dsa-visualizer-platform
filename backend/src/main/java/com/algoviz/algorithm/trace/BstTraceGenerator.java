@@ -62,6 +62,16 @@ public class BstTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public String subCategory() {
+        return "6.2 Binary Search Tree (BST)";
+    }
+
+    @Override
+    public int displayOrder() {
+        return 14;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P1;
     }

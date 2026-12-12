@@ -13,9 +13,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -51,31 +53,43 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
     @Override
     public List<AlgorithmSummary> listAlgorithms(
             AlgorithmCategory category, Boolean isDsLab, PriorityTier priorityTier) {
-        List<AlgorithmEntity> persisted = algorithmRepository.findPublishedFiltered(category, isDsLab, priorityTier);
+        Set<AlgorithmCategory> allowedCategories = expandCategories(category);
+        List<AlgorithmEntity> persisted = allowedCategories.isEmpty()
+                ? algorithmRepository.findPublishedFiltered(null, isDsLab, priorityTier)
+                : algorithmRepository.findPublishedFilteredInCategories(allowedCategories, isDsLab, priorityTier);
         if (!persisted.isEmpty()) {
             return persisted.stream()
                     .map(a -> new AlgorithmSummary(
                             a.getSlug(),
                             a.getName(),
                             a.getCategory(),
+                            a.getSubCategory(),
                             a.getPriorityTier(),
                             a.getTimeComplexity(),
                             a.getSpaceComplexity(),
-                            a.isDsLab()))
+                            a.isDsLab(),
+                            a.isTraceSupported(),
+                            a.getStable(),
+                            a.getDisplayOrder()))
                     .toList();
         }
         return generatorsBySlug.values().stream()
-                .filter(g -> category == null || g.category() == category)
+                .filter(g -> allowedCategories.isEmpty() || allowedCategories.contains(g.category()))
                 .filter(g -> isDsLab == null || g.isDsLab() == isDsLab)
                 .filter(g -> priorityTier == null || g.priorityTier() == priorityTier)
+                .sorted(Comparator.comparingInt(TraceGenerator::displayOrder).thenComparing(TraceGenerator::name))
                 .map(g -> new AlgorithmSummary(
                         g.slug(),
                         g.name(),
                         g.category(),
+                        g.subCategory(),
                         g.priorityTier(),
                         g.timeComplexity(),
                         g.spaceComplexity(),
-                        g.isDsLab()))
+                        g.isDsLab(),
+                        true,
+                        g.stable(),
+                        g.displayOrder()))
                 .toList();
     }
 
@@ -89,6 +103,7 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
                 gen.slug(),
                 gen.name(),
                 gen.category(),
+                gen.subCategory(),
                 gen.priorityTier(),
                 gen.description(),
                 gen.timeComplexity(),
@@ -96,7 +111,11 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
                 gen.referenceJavaCode(),
                 gen.defaultInput(),
                 gen.maxInputSize(),
-                gen.isDsLab());
+                gen.isDsLab(),
+                true,
+                gen.stable(),
+                gen.javaNote(),
+                gen.displayOrder());
     }
 
     @Override
@@ -130,6 +149,7 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
             entity.setSlug(gen.slug());
             entity.setName(gen.name());
             entity.setCategory(gen.category());
+            entity.setSubCategory(gen.subCategory());
             entity.setPriorityTier(gen.priorityTier());
             entity.setDescription(gen.description());
             entity.setTimeComplexity(gen.timeComplexity());
@@ -138,9 +158,25 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
             entity.setDefaultInputJson(writeJson(gen.defaultInput()));
             entity.setMaxInputSize(gen.maxInputSize());
             entity.setDsLab(gen.isDsLab());
+            entity.setTraceSupported(true);
+            entity.setStable(gen.stable());
+            entity.setJavaNote(gen.javaNote());
+            entity.setDisplayOrder(gen.displayOrder());
             entity.setPublished(true);
             algorithmRepository.save(entity);
         }
+    }
+
+    private Set<AlgorithmCategory> expandCategories(AlgorithmCategory category) {
+        if (category == null) {
+            return Set.of();
+        }
+        return switch (category) {
+            case SEARCHING -> Set.of(AlgorithmCategory.SEARCHING, AlgorithmCategory.ARRAYS_TECHNIQUES);
+            case LINEAR_DS -> Set.of(
+                    AlgorithmCategory.LINEAR_DS, AlgorithmCategory.LINKED_LIST, AlgorithmCategory.STACK_QUEUE);
+            default -> Set.of(category);
+        };
     }
 
     private String writeJson(Map<String, Object> map) {

@@ -46,6 +46,16 @@ public class BfsTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public String subCategory() {
+        return "7.1 Traversal";
+    }
+
+    @Override
+    public int displayOrder() {
+        return 1;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P1;
     }

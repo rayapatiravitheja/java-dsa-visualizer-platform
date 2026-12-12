@@ -48,6 +48,16 @@ public class HeapTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public String subCategory() {
+        return "6.3 Advanced Trees";
+    }
+
+    @Override
+    public int displayOrder() {
+        return 22;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P1;
     }

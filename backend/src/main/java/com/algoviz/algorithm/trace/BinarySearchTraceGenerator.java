@@ -35,7 +35,12 @@ public class BinarySearchTraceGenerator implements TraceGenerator {
 
     @Override
     public AlgorithmCategory category() {
-        return AlgorithmCategory.SEARCHING;
+        return AlgorithmCategory.ARRAYS_TECHNIQUES;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 2;
     }
 
     @Override

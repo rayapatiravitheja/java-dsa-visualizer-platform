@@ -46,6 +46,16 @@ public class MergeSortTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public Boolean stable() {
+        return true;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 4;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P0;
     }

@@ -47,6 +47,16 @@ public class QuickSortTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public Boolean stable() {
+        return false;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 5;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P0;
     }

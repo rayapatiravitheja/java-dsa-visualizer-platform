@@ -36,7 +36,12 @@ public class LinkedListDsTraceGenerator implements TraceGenerator {
 
     @Override
     public AlgorithmCategory category() {
-        return AlgorithmCategory.LINEAR_DS;
+        return AlgorithmCategory.LINKED_LIST;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 2;
     }
 
     @Override

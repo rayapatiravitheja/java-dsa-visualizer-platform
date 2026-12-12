@@ -34,5 +34,21 @@ public interface TraceGenerator {
         return false;
     }
 
+    default String subCategory() {
+        return null;
+    }
+
+    default Boolean stable() {
+        return null;
+    }
+
+    default String javaNote() {
+        return null;
+    }
+
+    default int displayOrder() {
+        return 0;
+    }
+
     List<AlgorithmModuleService.TraceStep> generate(AlgorithmModuleService.TraceRequest request);
 }

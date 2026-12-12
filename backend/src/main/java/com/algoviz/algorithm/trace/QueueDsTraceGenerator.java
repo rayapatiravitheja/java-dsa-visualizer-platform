@@ -35,7 +35,12 @@ public class QueueDsTraceGenerator implements TraceGenerator {
 
     @Override
     public AlgorithmCategory category() {
-        return AlgorithmCategory.LINEAR_DS;
+        return AlgorithmCategory.STACK_QUEUE;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 2;
     }
 
     @Override

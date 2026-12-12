@@ -38,6 +38,16 @@ public class DfsTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public String subCategory() {
+        return "7.1 Traversal";
+    }
+
+    @Override
+    public int displayOrder() {
+        return 2;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P1;
     }

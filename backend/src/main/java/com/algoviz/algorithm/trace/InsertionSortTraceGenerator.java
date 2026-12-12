@@ -40,6 +40,16 @@ public class InsertionSortTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public Boolean stable() {
+        return true;
+    }
+
+    @Override
+    public int displayOrder() {
+        return 3;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P0;
     }

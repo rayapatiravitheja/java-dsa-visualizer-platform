@@ -33,6 +33,9 @@ public class AlgorithmEntity {
     @Column(nullable = false, length = 30)
     private AlgorithmCategory category;
 
+    @Column(name = "sub_category", length = 100)
+    private String subCategory;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "priority_tier", nullable = false, length = 5)
     private PriorityTier priorityTier;
@@ -58,6 +61,18 @@ public class AlgorithmEntity {
 
     @Column(name = "is_ds_lab", nullable = false)
     private boolean dsLab = false;
+
+    @Column(name = "trace_supported", nullable = false)
+    private boolean traceSupported = false;
+
+    @Column(name = "stable")
+    private Boolean stable;
+
+    @Column(name = "java_note", columnDefinition = "TEXT")
+    private String javaNote;
+
+    @Column(name = "display_order", nullable = false)
+    private int displayOrder = 0;
 
     @Column(nullable = false)
     private boolean published = true;
@@ -106,6 +121,14 @@ public class AlgorithmEntity {
 
     public void setCategory(AlgorithmCategory category) {
         this.category = category;
+    }
+
+    public String getSubCategory() {
+        return subCategory;
+    }
+
+    public void setSubCategory(String subCategory) {
+        this.subCategory = subCategory;
     }
 
     public PriorityTier getPriorityTier() {
@@ -170,6 +193,38 @@ public class AlgorithmEntity {
 
     public void setDsLab(boolean dsLab) {
         this.dsLab = dsLab;
+    }
+
+    public boolean isTraceSupported() {
+        return traceSupported;
+    }
+
+    public void setTraceSupported(boolean traceSupported) {
+        this.traceSupported = traceSupported;
+    }
+
+    public Boolean getStable() {
+        return stable;
+    }
+
+    public void setStable(Boolean stable) {
+        this.stable = stable;
+    }
+
+    public String getJavaNote() {
+        return javaNote;
+    }
+
+    public void setJavaNote(String javaNote) {
+        this.javaNote = javaNote;
+    }
+
+    public int getDisplayOrder() {
+        return displayOrder;
+    }
+
+    public void setDisplayOrder(int displayOrder) {
+        this.displayOrder = displayOrder;
     }
 
     public boolean isPublished() {

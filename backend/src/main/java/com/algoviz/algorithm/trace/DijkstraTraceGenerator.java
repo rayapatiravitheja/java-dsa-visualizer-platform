@@ -51,6 +51,16 @@ public class DijkstraTraceGenerator implements TraceGenerator {
     }
 
     @Override
+    public String subCategory() {
+        return "7.2 Shortest Path";
+    }
+
+    @Override
+    public int displayOrder() {
+        return 4;
+    }
+
+    @Override
     public PriorityTier priorityTier() {
         return PriorityTier.P2;
     }

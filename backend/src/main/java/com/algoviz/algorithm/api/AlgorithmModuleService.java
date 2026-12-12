@@ -42,15 +42,20 @@ public interface AlgorithmModuleService {
             String slug,
             String name,
             AlgorithmCategory category,
+            String subCategory,
             PriorityTier priorityTier,
             String timeComplexity,
             String spaceComplexity,
-            boolean isDsLab) {}
+            boolean isDsLab,
+            boolean traceSupported,
+            Boolean stable,
+            int displayOrder) {}
 
     record AlgorithmDetailResponse(
             String slug,
             String name,
             AlgorithmCategory category,
+            String subCategory,
             PriorityTier priorityTier,
             String description,
             String timeComplexity,
@@ -58,7 +63,11 @@ public interface AlgorithmModuleService {
             String referenceJavaCode,
             Map<String, Object> defaultInput,
             int maxInputSize,
-            boolean isDsLab) {}
+            boolean isDsLab,
+            boolean traceSupported,
+            Boolean stable,
+            String javaNote,
+            int displayOrder) {}
 
     record TraceRequest(
             @Size(min = 1, max = 30) List<@Min(-9999) @Max(9999) Integer> arrayInput,

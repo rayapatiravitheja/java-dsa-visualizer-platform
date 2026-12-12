@@ -2,9 +2,11 @@ package com.algoviz.qa;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.algoviz.algorithm.domain.AlgorithmCategory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +71,32 @@ class OpenApiContractParityTest {
                 .as("OpenAPI endpoints missing from Spring controllers: %s", missing)
                 .isEmpty();
         assertThat(specEndpoints.size()).isGreaterThanOrEqualTo(50);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void algorithmCategoryAndDtoSchemasMatchOpenApiSpec() throws Exception {
+        Path specPath = Files.exists(Path.of("docs/API_SPECIFICATION.yaml"))
+                ? Path.of("docs/API_SPECIFICATION.yaml")
+                : Path.of("../docs/API_SPECIFICATION.yaml");
+        Map<String, Object> doc = new Yaml().load(Files.readString(specPath));
+        Map<String, Object> components = (Map<String, Object>) doc.get("components");
+        Map<String, Object> schemas = (Map<String, Object>) components.get("schemas");
+
+        Map<String, Object> categorySchema = (Map<String, Object>) schemas.get("AlgorithmCategory");
+        List<String> specCategories = (List<String>) categorySchema.get("enum");
+        List<String> javaCategories =
+                Arrays.stream(AlgorithmCategory.values()).map(Enum::name).toList();
+        assertThat(specCategories).containsExactlyInAnyOrderElementsOf(javaCategories);
+        assertThat(specCategories).hasSize(16);
+
+        Map<String, Object> summaryProps =
+                (Map<String, Object>) ((Map<String, Object>) schemas.get("AlgorithmSummary")).get("properties");
+        assertThat(summaryProps).containsKeys("subCategory", "traceSupported", "stable", "displayOrder");
+
+        Map<String, Object> detailProps =
+                (Map<String, Object>) ((Map<String, Object>) schemas.get("AlgorithmDetailResponse")).get("properties");
+        assertThat(detailProps).containsKeys("subCategory", "traceSupported", "stable", "javaNote", "displayOrder");
     }
 
     private Set<Endpoint> discoverSpringControllerEndpoints() throws ClassNotFoundException {
