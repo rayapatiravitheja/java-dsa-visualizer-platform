@@ -2,7 +2,7 @@
 
 **AI-Powered Interactive Java Data Structures and Algorithms Learning Platform**
 
-5. AlgoViz Java is an interactive full-stack educational web application teaching Java-based Data Structures and Algorithms through synchronized step-by-step algorithm visualizations (**209 algorithms across 14 categories, including 39 live interactive traces**), an isolated Docker-based Java 21 execution sandbox, a context-aware Gemini AI tutor with RAG grounding (**212 curriculum/catalog knowledge docs**) and graceful fallback, structured coding/MCQ practice (**3 progression courses, 21 lessons, 11 challenges, 8 quizzes**), and learning analytics.
+AlgoViz Java is an interactive full-stack educational web application teaching Java-based Data Structures and Algorithms through synchronized step-by-step algorithm visualizations (**209 algorithms across 14 categories, including 39 live interactive traces**), an isolated Docker-based Java 21 execution sandbox, a context-aware Gemini AI tutor with RAG grounding (**212 curriculum/catalog knowledge docs**) and graceful fallback, structured coding/MCQ practice (**3 progression courses, 21 lessons, 11 challenges, 8 quizzes**), and learning analytics.
 
 ## Tech Stack
 
@@ -42,8 +42,8 @@
    docker compose up --build
    ```
 4. Open `http://localhost:5173` (Nginx proxies `/api/v1` internally; if host port `8080`/`8081` is occupied, set `BACKEND_HOST_PORT=18080` before `docker compose up`) and verify backend health:
-   - `GET http://localhost:8080/api/v1/health` (or `http://localhost:5173/api/v1/health`)
-   - `GET http://localhost:8080/actuator/health`
+   - `GET http://localhost:8080/api/v1/health` (or `http://localhost:5173/api/v1/health`, or `:18080` if overridden)
+   - `GET http://localhost:8080/actuator/health` (or `:18080` if overridden)
 
 ## Production VPS Deployment & Operations
 

@@ -34,7 +34,7 @@ Once signed in, the left navigation rail gives role-appropriate access:
 ## 2. Student Guide
 
 ### 2.1 Browsing Courses, Lessons & Completion Tracking
-1. Open **Courses & Lessons** (`/courses`) and browse the `3` seeded progression courses (*Java Data Structures & Algorithms Foundations*, *Core Structures & Pattern Techniques*, and *Algorithmic Paradigms & Advanced Java*).
+1. Open **Courses & Lessons** (`/courses`) and browse the `3` seeded progression courses (*Java Data Structures & Algorithms Foundations*, *Java Core Structures & Graph Algorithms*, and *Java Algorithmic Paradigms & Advanced Topics*).
 2. Expand any of the `8` published topics spanning all `14` DSA categories to launch a lesson (`/lessons/:slug`), linked visualizer, coding challenge, or topic MCQ assessment (`/assessments/:slug`).
 3. Inside a lesson, review the Markdown concept breakdown, Big-O time/space complexity notes, and reference Java 21 code snippet. Click **Mark Completed** (idempotent per lesson) to record your progress and trigger XP/streak updates.
 
