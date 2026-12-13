@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiTutorProvider } from '@/features/ai-tutor/AiTutorContext';
 import { AiTutorDrawer } from '@/features/ai-tutor/AiTutorDrawer';
@@ -207,5 +207,66 @@ describe('JavaSandboxPage and AiTutorDrawer', () => {
     });
     expect(askedModes).toContain('GENERATE_PRACTICE_QUESTION');
     expect(screen.getByText(/Binary Search Invariants/i)).toBeInTheDocument();
+  });
+
+  it('syncs new location.state.sourceCode when navigating while JavaSandboxPage remains mounted', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 404 }));
+
+    function NavigationBar() {
+      const navigate = useNavigate();
+      return (
+        <div>
+          <button
+            type="button"
+            onClick={() =>
+              navigate('/sandbox', {
+                state: {
+                  sourceCode:
+                    'public class Main { public static void main(String[] a) { System.out.println("Second"); } }',
+                },
+              })
+            }
+          >
+            Load Second Snippet
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <ThemeProvider>
+        <AiTutorProvider>
+          <MemoryRouter
+            initialEntries={[
+              {
+                pathname: '/sandbox',
+                state: {
+                  sourceCode:
+                    'public class Main { public static void main(String[] a) { System.out.println("First"); } }',
+                },
+              },
+            ]}
+          >
+            <NavigationBar />
+            <Routes>
+              <Route path="/sandbox" element={<JavaSandboxPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AiTutorProvider>
+      </ThemeProvider>,
+    );
+
+    const editor = await screen.findByLabelText(/Java 21 Source Code/i);
+    expect(editor).toHaveValue(
+      'public class Main { public static void main(String[] a) { System.out.println("First"); } }',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Load Second Snippet/i }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Java 21 Source Code/i)).toHaveValue(
+        'public class Main { public static void main(String[] a) { System.out.println("Second"); } }',
+      );
+    });
   });
 });

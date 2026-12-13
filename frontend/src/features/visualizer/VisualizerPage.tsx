@@ -23,8 +23,11 @@ import {
   wrapSnippetForSandbox,
 } from '@/features/visualizer/algorithmCategories';
 import { ArrayBarRenderer } from '@/features/visualizer/renderers/ArrayBarRenderer';
+import { BacktrackingBoardRenderer } from '@/features/visualizer/renderers/BacktrackingBoardRenderer';
+import { DpGridRenderer } from '@/features/visualizer/renderers/DpGridRenderer';
 import { GraphRenderer } from '@/features/visualizer/renderers/GraphRenderer';
 import { LinearStructureRenderer } from '@/features/visualizer/renderers/LinearStructureRenderer';
+import { StringPatternRenderer } from '@/features/visualizer/renderers/StringPatternRenderer';
 import { TreeRenderer } from '@/features/visualizer/renderers/TreeRenderer';
 import {
   PLAYBACK_SPEEDS,
@@ -78,6 +81,12 @@ function getTargetValueLabel(slug: string): string {
   }
   if (slug === 'coin-change-dp') {
     return 'Target Amount';
+  }
+  if (slug === 'zero-one-knapsack') {
+    return 'Capacity W';
+  }
+  if (slug === 'n-queens') {
+    return 'Board Size N';
   }
   return 'Target Value';
 }
@@ -158,7 +167,10 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
   const [detail, setDetail] = useState<AlgorithmDetailResponse | null>(null);
   const [trace, setTrace] = useState<TraceResponse | null>(null);
   const [arrayInputText, setArrayInputText] = useState('5, 1, 4, 2, 8');
+  const [valuesInputText, setValuesInputText] = useState('1, 4, 5, 7');
   const [targetValueText, setTargetValueText] = useState('4');
+  const [textInputText, setTextInputText] = useState('ababcabcabababd');
+  const [patternInputText, setPatternInputText] = useState('ababd');
   const [graphEdgesText, setGraphEdgesText] = useState('0-1, 0-2, 1-3, 2-4, 3-5');
   const [graphStartText, setGraphStartText] = useState('0');
 
@@ -228,9 +240,21 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
     if (Array.isArray(defArr)) {
       setArrayInputText(defArr.join(', '));
     }
+    const defValues = algoDetail.defaultInput?.valuesInput;
+    if (Array.isArray(defValues)) {
+      setValuesInputText(defValues.join(', '));
+    }
     const defTarget = algoDetail.defaultInput?.targetValue;
     if (typeof defTarget === 'number') {
       setTargetValueText(String(defTarget));
+    }
+    const defText = algoDetail.defaultInput?.textInput;
+    if (typeof defText === 'string') {
+      setTextInputText(defText);
+    }
+    const defPattern = algoDetail.defaultInput?.patternInput;
+    if (typeof defPattern === 'string') {
+      setPatternInputText(defPattern);
     }
     if (algoDetail.category === 'GRAPH') {
       const formatted = formatGraphEdges(algoDetail.defaultInput?.graphInput);
@@ -306,9 +330,16 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
   };
 
   const isGraphInput = detail?.category === 'GRAPH';
+  const hasTextDefault =
+    detail?.defaultInput?.textInput !== undefined ||
+    detail?.defaultInput?.patternInput !== undefined;
   const hasArrayDefault = detail?.defaultInput?.arrayInput !== undefined;
+  const hasValuesDefault = detail?.defaultInput?.valuesInput !== undefined;
   const hasTargetDefault = detail?.defaultInput?.targetValue !== undefined;
-  const isScalarOnlyInput = !isGraphInput && !hasArrayDefault && hasTargetDefault;
+  const isScalarOnlyInput =
+    !isGraphInput && !hasTextDefault && !hasArrayDefault && hasTargetDefault;
+  const isDpStringInput = hasTextDefault && detail?.category === 'DYNAMIC_PROGRAMMING';
+  const maxArrayLen = detail?.maxInputSize && detail.maxInputSize < 30 ? detail.maxInputSize : 30;
 
   const handleApplyInput = async () => {
     setError(null);
@@ -338,6 +369,42 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
         setTrace(nextTrace);
       } catch (err) {
         setError(err instanceof ApiClientError ? err.message : 'Failed to generate graph trace.');
+      }
+      return;
+    }
+
+    if (hasTextDefault) {
+      const trimmedText = textInputText.trim();
+      const trimmedPattern = patternInputText.trim();
+      const maxTextLen = detail?.maxInputSize ?? (isDpStringInput ? 12 : 64);
+      const maxPatternLen = isDpStringInput ? (detail?.maxInputSize ?? 12) : 32;
+      if (trimmedText.length === 0 || trimmedPattern.length === 0) {
+        setError('Both text and pattern inputs must be non-empty.');
+        return;
+      }
+      if (trimmedText.length > maxTextLen) {
+        setError(
+          `${isDpStringInput ? 'String A' : 'Text'} cannot exceed ${maxTextLen} characters.`,
+        );
+        return;
+      }
+      if (trimmedPattern.length > maxPatternLen) {
+        setError(
+          `${isDpStringInput ? 'String B' : 'Pattern'} cannot exceed ${maxPatternLen} characters.`,
+        );
+        return;
+      }
+      try {
+        const nextTrace = await apiRequest<TraceResponse>(
+          `/api/v1/algorithms/${selectedSlug}/trace`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ textInput: trimmedText, patternInput: trimmedPattern }),
+          },
+        );
+        setTrace(nextTrace);
+      } catch (err) {
+        setError(err instanceof ApiClientError ? err.message : 'Failed to generate trace.');
       }
       return;
     }
@@ -377,9 +444,40 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
       .filter((s) => s.length > 0)
       .map((s) => Number(s));
 
-    if (parsed.length < 1 || parsed.length > 30 || parsed.some((n) => !Number.isInteger(n))) {
-      setError('Custom array input must contain between 1 and 30 integers (BR-002).');
+    if (
+      parsed.length < 1 ||
+      parsed.length > maxArrayLen ||
+      parsed.some((n) => !Number.isInteger(n))
+    ) {
+      setError(
+        maxArrayLen === 30
+          ? 'Custom array input must contain between 1 and 30 integers (BR-002).'
+          : `Custom array input must contain between 1 and ${maxArrayLen} integers.`,
+      );
       return;
+    }
+
+    if (hasValuesDefault && parsed.some((w) => w < 1 || w > 50)) {
+      setError('Each item weight must be an integer between 1 and 50.');
+      return;
+    }
+
+    let parsedValues: number[] | undefined;
+    if (hasValuesDefault) {
+      parsedValues = valuesInputText
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0)
+        .map((s) => Number(s));
+      if (
+        parsedValues.length !== parsed.length ||
+        parsedValues.some((v) => !Number.isInteger(v) || v < 0 || v > 9999)
+      ) {
+        setError(
+          `Values must contain ${parsed.length} integers between 0 and 9999 matching the weights count.`,
+        );
+        return;
+      }
     }
 
     const needsTargetParam = hasTargetDefault || detail?.category === 'SEARCHING';
@@ -390,6 +488,10 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
         setError(`${getTargetValueLabel(selectedSlug)} must be an integer.`);
         return;
       }
+      if (selectedSlug === 'zero-one-knapsack' && (parsedTarget < 0 || parsedTarget > 15)) {
+        setError('Capacity W must be an integer between 0 and 15.');
+        return;
+      }
       targetNum = parsedTarget;
     }
 
@@ -398,7 +500,11 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
         `/api/v1/algorithms/${selectedSlug}/trace`,
         {
           method: 'POST',
-          body: JSON.stringify({ arrayInput: parsed, targetValue: targetNum }),
+          body: JSON.stringify({
+            arrayInput: parsed,
+            ...(parsedValues !== undefined ? { valuesInput: parsedValues } : {}),
+            ...(targetNum !== undefined ? { targetValue: targetNum } : {}),
+          }),
         },
       );
       setTrace(nextTrace);
@@ -481,6 +587,30 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
         <div className="flex min-h-[240px] items-center justify-center rounded-lg bg-[var(--muted)] p-4 text-sm text-[var(--muted-foreground)]">
           Select an algorithm or run a trace.
         </div>
+      );
+    }
+
+    if ('grid' in snapshot) {
+      return <DpGridRenderer snapshot={snapshot} operationType={currentStep.operationType} />;
+    }
+
+    if ('text' in snapshot && 'pattern' in snapshot) {
+      return (
+        <StringPatternRenderer
+          snapshot={snapshot}
+          operationType={currentStep.operationType}
+          variables={currentStep.variables}
+        />
+      );
+    }
+
+    if ('board' in snapshot || 'solutions' in snapshot) {
+      return (
+        <BacktrackingBoardRenderer
+          slug={selectedSlug}
+          snapshot={snapshot}
+          operationType={currentStep.operationType}
+        />
       );
     }
 
@@ -759,10 +889,29 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
                     />
                   </div>
                 </>
+              ) : hasTextDefault ? (
+                <>
+                  <div className="min-w-[200px] flex-1">
+                    <Input
+                      label={isDpStringInput ? 'String A' : 'Text'}
+                      value={textInputText}
+                      onChange={(e) => setTextInputText(e.target.value)}
+                      helperText={`Max ${detail?.maxInputSize ?? (isDpStringInput ? 12 : 64)} characters`}
+                    />
+                  </div>
+                  <div className="min-w-[160px] flex-1">
+                    <Input
+                      label={isDpStringInput ? 'String B' : 'Pattern'}
+                      value={patternInputText}
+                      onChange={(e) => setPatternInputText(e.target.value)}
+                      helperText={`Max ${isDpStringInput ? (detail?.maxInputSize ?? 12) : 32} characters`}
+                    />
+                  </div>
+                </>
               ) : isScalarOnlyInput ? (
                 <div className="w-48">
                   <Input
-                    label="N"
+                    label={selectedSlug === 'n-queens' ? getTargetValueLabel(selectedSlug) : 'N'}
                     type="number"
                     value={targetValueText}
                     onChange={(e) => setTargetValueText(e.target.value)}
@@ -771,14 +920,28 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
                 </div>
               ) : (
                 <>
-                  <div className="min-w-[240px] flex-1">
+                  <div className="min-w-[220px] flex-1">
                     <Input
-                      label="Custom Array Input"
+                      label={hasValuesDefault ? 'Weights (comma-separated)' : 'Custom Array Input'}
                       value={arrayInputText}
                       onChange={(e) => setArrayInputText(e.target.value)}
-                      helperText="1–30 comma-separated integers"
+                      helperText={
+                        hasValuesDefault
+                          ? '1–8 positive integer weights (1–50)'
+                          : `1–${maxArrayLen} comma-separated integers`
+                      }
                     />
                   </div>
+                  {hasValuesDefault ? (
+                    <div className="min-w-[220px] flex-1">
+                      <Input
+                        label="Values (comma-separated)"
+                        value={valuesInputText}
+                        onChange={(e) => setValuesInputText(e.target.value)}
+                        helperText="Non-negative integers matching weights"
+                      />
+                    </div>
+                  ) : null}
                   {hasTargetDefault || detail?.category === 'SEARCHING' ? (
                     <div className="w-36">
                       <Input

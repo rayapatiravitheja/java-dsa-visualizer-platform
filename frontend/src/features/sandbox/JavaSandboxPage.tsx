@@ -60,7 +60,23 @@ export function JavaSandboxPage() {
       ? locationState.sourceCode
       : null;
 
-  const [sourceCode, setSourceCode] = useState(passedSourceCode ?? DEFAULT_MAIN_JAVA);
+  const [sourceState, setSourceState] = useState<{
+    locationKey: string;
+    code: string;
+  }>(() => ({
+    locationKey: location.key,
+    code: passedSourceCode ?? DEFAULT_MAIN_JAVA,
+  }));
+
+  const sourceCode =
+    location.key !== sourceState.locationKey && passedSourceCode
+      ? passedSourceCode
+      : sourceState.code;
+
+  const setSourceCode = (nextCode: string) => {
+    setSourceState({ locationKey: location.key, code: nextCode });
+  };
+
   const [stdinPayload, setStdinPayload] = useState('');
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
@@ -82,7 +98,7 @@ export function JavaSandboxPage() {
           return;
         }
         if (draft.sourceCode && draft.sourceCode.trim().length > 0) {
-          setSourceCode(draft.sourceCode);
+          setSourceState({ locationKey: location.key, code: draft.sourceCode });
         }
         if (draft.stdinPayload) {
           setStdinPayload(draft.stdinPayload);
@@ -95,7 +111,7 @@ export function JavaSandboxPage() {
       active = false;
       abortRef.current?.abort();
     };
-  }, [passedSourceCode]);
+  }, [location.key, passedSourceCode]);
 
   const handleSaveDraft = async () => {
     setError(null);

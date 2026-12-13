@@ -967,4 +967,308 @@ describe('VisualizerPage Step 13 Engine', () => {
     fireEvent.click(screen.getByRole('button', { name: /Back to Directory/i }));
     expect(await screen.findByTestId('algorithm-catalog-browser')).toBeInTheDocument();
   });
+
+  it('renders StringPatternRenderer and submits textInput/patternInput for kmp-pattern-matching', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/algorithms') {
+        return new Response(
+          JSON.stringify([
+            {
+              slug: 'kmp-pattern-matching',
+              name: 'KMP (Knuth-Morris-Pratt)',
+              category: 'STRINGS',
+              subCategory: null,
+              priorityTier: 'P0',
+              timeComplexity: 'O(n + m)',
+              spaceComplexity: 'O(m)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 2,
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/kmp-pattern-matching') {
+        return new Response(
+          JSON.stringify({
+            slug: 'kmp-pattern-matching',
+            name: 'KMP (Knuth-Morris-Pratt)',
+            category: 'STRINGS',
+            subCategory: null,
+            priorityTier: 'P0',
+            description: 'Prefix-suffix pattern search.',
+            timeComplexity: 'O(n + m)',
+            spaceComplexity: 'O(m)',
+            referenceJavaCode: 'void kmp(String text, String pattern) {}',
+            defaultInput: { textInput: 'ababcababd', patternInput: 'ababd' },
+            maxInputSize: 64,
+            isDsLab: false,
+            traceSupported: true,
+            stable: null,
+            javaNote: null,
+            displayOrder: 2,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/kmp-pattern-matching/trace') {
+        return new Response(
+          JSON.stringify({
+            algorithmSlug: 'kmp-pattern-matching',
+            referenceJavaCode: 'void kmp(String text, String pattern) {}',
+            totalSteps: 1,
+            steps: [
+              {
+                stepIndex: 0,
+                operationType: 'FOUND',
+                activeLine: 1,
+                stateSnapshot: {
+                  text: 'ababcababd',
+                  pattern: 'ababd',
+                  textIndex: 9,
+                  patternIndex: 4,
+                  patternOffset: 5,
+                  matchedIndices: [5],
+                  auxArray: [0, 0, 1, 2, 0],
+                  auxLabel: 'LPS',
+                },
+                variables: { matchIndex: 5 },
+                explanation: 'Match found at index 5',
+                metrics: { comparisons: 10, swaps: 0, steps: 1 },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    render(
+      <AiTutorProvider>
+        <MemoryRouter initialEntries={['/visualizer/kmp-pattern-matching']}>
+          <Routes>
+            <Route path="/visualizer/:slug" element={<VisualizerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AiTutorProvider>,
+    );
+
+    expect(await screen.findByTestId('string-pattern-renderer')).toBeInTheDocument();
+    expect(screen.getByText('LPS')).toBeInTheDocument();
+    expect(screen.getByText('@5')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^Text$/i), { target: { value: 'hellohello' } });
+    fireEvent.change(screen.getByLabelText(/^Pattern$/i), { target: { value: 'llo' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Input/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/algorithms/kmp-pattern-matching/trace',
+        expect.objectContaining({
+          body: JSON.stringify({ textInput: 'hellohello', patternInput: 'llo' }),
+        }),
+      );
+    });
+  });
+
+  it('renders DpGridRenderer with valuesInput for zero-one-knapsack and BacktrackingBoardRenderer for n-queens', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/algorithms') {
+        return new Response(
+          JSON.stringify([
+            {
+              slug: 'zero-one-knapsack',
+              name: '0/1 Knapsack',
+              category: 'DYNAMIC_PROGRAMMING',
+              subCategory: '8.2 2D DP',
+              priorityTier: 'P0',
+              timeComplexity: 'O(n * W)',
+              spaceComplexity: 'O(n * W)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 9,
+            },
+            {
+              slug: 'n-queens',
+              name: 'N-Queens',
+              category: 'BACKTRACKING',
+              subCategory: null,
+              priorityTier: 'P0',
+              timeComplexity: 'O(N!)',
+              spaceComplexity: 'O(N^2)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 1,
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/zero-one-knapsack') {
+        return new Response(
+          JSON.stringify({
+            slug: 'zero-one-knapsack',
+            name: '0/1 Knapsack',
+            category: 'DYNAMIC_PROGRAMMING',
+            subCategory: '8.2 2D DP',
+            priorityTier: 'P0',
+            description: '0/1 Knapsack DP',
+            timeComplexity: 'O(n * W)',
+            spaceComplexity: 'O(n * W)',
+            referenceJavaCode: 'int knapsack01(int[] w, int[] v, int c) { return 0; }',
+            defaultInput: { arrayInput: [1, 3], valuesInput: [2, 5], targetValue: 4 },
+            maxInputSize: 8,
+            isDsLab: false,
+            traceSupported: true,
+            stable: null,
+            javaNote: null,
+            displayOrder: 9,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/zero-one-knapsack/trace') {
+        return new Response(
+          JSON.stringify({
+            algorithmSlug: 'zero-one-knapsack',
+            referenceJavaCode: 'int knapsack01(int[] w, int[] v, int c) { return 0; }',
+            totalSteps: 1,
+            steps: [
+              {
+                stepIndex: 0,
+                operationType: 'DONE',
+                activeLine: 1,
+                stateSnapshot: {
+                  grid: [
+                    [0, 0, 0, 0, 0],
+                    [0, 2, 2, 2, 2],
+                    [0, 2, 2, 5, 7],
+                  ],
+                  rowLabels: ['0 (empty)', 'I1 (w=1,v=2)', 'I2 (w=3,v=5)'],
+                  colLabels: ['0', '1', '2', '3', '4'],
+                  activeCell: [2, 4],
+                  dependencyCells: [[1, 1]],
+                  highlightedCells: [[2, 4]],
+                  mode: 'DONE',
+                },
+                variables: { maxProfit: 7 },
+                explanation: '0/1 Knapsack complete: maxProfit = 7',
+                metrics: { comparisons: 10, swaps: 0, steps: 1 },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/n-queens') {
+        return new Response(
+          JSON.stringify({
+            slug: 'n-queens',
+            name: 'N-Queens',
+            category: 'BACKTRACKING',
+            subCategory: null,
+            priorityTier: 'P0',
+            description: 'N-Queens backtracking',
+            timeComplexity: 'O(N!)',
+            spaceComplexity: 'O(N^2)',
+            referenceJavaCode: 'void solveNQueens(int n) {}',
+            defaultInput: { targetValue: 4 },
+            maxInputSize: 6,
+            isDsLab: false,
+            traceSupported: true,
+            stable: null,
+            javaNote: null,
+            displayOrder: 1,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/n-queens/trace') {
+        return new Response(
+          JSON.stringify({
+            algorithmSlug: 'n-queens',
+            referenceJavaCode: 'void solveNQueens(int n) {}',
+            totalSteps: 1,
+            steps: [
+              {
+                stepIndex: 0,
+                operationType: 'DONE',
+                activeLine: 1,
+                stateSnapshot: {
+                  board: [
+                    [0, 1, 0, 0],
+                    [0, 0, 0, 1],
+                    [1, 0, 0, 0],
+                    [0, 0, 1, 0],
+                  ],
+                  row: -1,
+                  col: -1,
+                  conflicts: [],
+                  solutionsCount: 2,
+                },
+                variables: { n: 4, solutionsCount: 2 },
+                explanation: 'N-Queens complete for n=4: found 2 solution(s)',
+                metrics: { comparisons: 20, swaps: 4, steps: 1 },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    const { unmount } = render(
+      <AiTutorProvider>
+        <MemoryRouter initialEntries={['/visualizer/zero-one-knapsack']}>
+          <Routes>
+            <Route path="/visualizer/:slug" element={<VisualizerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AiTutorProvider>,
+    );
+
+    expect(await screen.findByTestId('dp-grid-renderer')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Weights \(comma-separated\)/i)).toHaveValue('1, 3');
+    expect(screen.getByLabelText(/Values \(comma-separated\)/i)).toHaveValue('2, 5');
+    expect(screen.getByLabelText(/Capacity W/i)).toHaveValue(4);
+
+    fireEvent.change(screen.getByLabelText(/Values \(comma-separated\)/i), {
+      target: { value: '10, 20' },
+    });
+    fireEvent.change(screen.getByLabelText(/Capacity W/i), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Input/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/algorithms/zero-one-knapsack/trace',
+        expect.objectContaining({
+          body: JSON.stringify({ arrayInput: [1, 3], valuesInput: [10, 20], targetValue: 5 }),
+        }),
+      );
+    });
+
+    unmount();
+
+    render(
+      <AiTutorProvider>
+        <MemoryRouter initialEntries={['/visualizer/n-queens']}>
+          <Routes>
+            <Route path="/visualizer/:slug" element={<VisualizerPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AiTutorProvider>,
+    );
+
+    expect(await screen.findByTestId('backtracking-renderer')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Board Size N/i)).toHaveValue(4);
+    expect(screen.getAllByLabelText('Queen')).toHaveLength(4);
+  });
 });

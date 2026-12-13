@@ -334,6 +334,32 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
             stable: null,
             displayOrder: 1,
           },
+          {
+            slug: 'kmp-pattern-matching',
+            name: 'KMP (Knuth-Morris-Pratt)',
+            category: 'STRINGS',
+            subCategory: null,
+            priorityTier: 'P0',
+            timeComplexity: 'O(n + m)',
+            spaceComplexity: 'O(m)',
+            isDsLab: false,
+            traceSupported: true,
+            stable: null,
+            displayOrder: 2,
+          },
+          {
+            slug: 'n-queens',
+            name: 'N-Queens',
+            category: 'BACKTRACKING',
+            subCategory: null,
+            priorityTier: 'P0',
+            timeComplexity: 'O(N!)',
+            spaceComplexity: 'O(N^2)',
+            isDsLab: false,
+            traceSupported: true,
+            stable: null,
+            displayOrder: 1,
+          },
         ]),
       });
     }
@@ -514,6 +540,125 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
                 frontier: [],
                 distances: { '0': 0, '1': 3, '2': 1, '3': 4 },
                 order: [0, 2, 1, 3],
+              },
+            },
+          ],
+        }),
+      });
+    }
+
+    if (pathname === '/api/v1/algorithms/kmp-pattern-matching') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          slug: 'kmp-pattern-matching',
+          name: 'KMP (Knuth-Morris-Pratt)',
+          category: 'STRINGS',
+          subCategory: null,
+          priorityTier: 'P0',
+          description: 'Prefix-suffix linear-time string search.',
+          timeComplexity: 'O(n + m)',
+          spaceComplexity: 'O(m)',
+          referenceJavaCode: 'void kmpSearch(String text, String pattern) {}',
+          defaultInput: { textInput: 'ababcababd', patternInput: 'ababd' },
+          maxInputSize: 64,
+          isDsLab: false,
+          traceSupported: true,
+          stable: null,
+          javaNote: null,
+          displayOrder: 2,
+        }),
+      });
+    }
+
+    if (pathname === '/api/v1/algorithms/kmp-pattern-matching/trace' && method === 'POST') {
+      const body = req.postDataJSON() as { textInput?: string; patternInput?: string };
+      const textVal = body.textInput ?? 'ababcababd';
+      const patternVal = body.patternInput ?? 'ababd';
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          algorithmSlug: 'kmp-pattern-matching',
+          referenceJavaCode: 'void kmpSearch(String text, String pattern) {}',
+          totalSteps: 1,
+          steps: [
+            {
+              stepIndex: 0,
+              activeLine: 1,
+              operationType: 'FOUND',
+              explanation: `KMP matched "${patternVal}" in "${textVal}".`,
+              variables: { matchIndex: 5 },
+              metrics: { comparisons: 10, swaps: 0, steps: 1 },
+              stateSnapshot: {
+                text: textVal,
+                pattern: patternVal,
+                textIndex: Math.max(0, textVal.length - 1),
+                patternIndex: Math.max(0, patternVal.length - 1),
+                patternOffset: Math.max(0, textVal.length - patternVal.length),
+                matchedIndices: [Math.max(0, textVal.length - patternVal.length)],
+                auxArray: new Array(patternVal.length).fill(0),
+                auxLabel: 'LPS',
+              },
+            },
+          ],
+        }),
+      });
+    }
+
+    if (pathname === '/api/v1/algorithms/n-queens') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          slug: 'n-queens',
+          name: 'N-Queens',
+          category: 'BACKTRACKING',
+          subCategory: null,
+          priorityTier: 'P0',
+          description: 'Places N queens on an N x N chessboard.',
+          timeComplexity: 'O(N!)',
+          spaceComplexity: 'O(N^2)',
+          referenceJavaCode: 'void solveNQueens(int n) {}',
+          defaultInput: { targetValue: 4 },
+          maxInputSize: 6,
+          isDsLab: false,
+          traceSupported: true,
+          stable: null,
+          javaNote: null,
+          displayOrder: 1,
+        }),
+      });
+    }
+
+    if (pathname === '/api/v1/algorithms/n-queens/trace' && method === 'POST') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          algorithmSlug: 'n-queens',
+          referenceJavaCode: 'void solveNQueens(int n) {}',
+          totalSteps: 1,
+          steps: [
+            {
+              stepIndex: 0,
+              activeLine: 1,
+              operationType: 'DONE',
+              explanation: 'N-Queens complete for n=4: found 2 solution(s)',
+              variables: { n: 4, solutionsCount: 2 },
+              metrics: { comparisons: 20, swaps: 4, steps: 1 },
+              stateSnapshot: {
+                board: [
+                  [0, 1, 0, 0],
+                  [0, 0, 0, 1],
+                  [1, 0, 0, 0],
+                  [0, 0, 1, 0],
+                ],
+                row: -1,
+                col: -1,
+                conflicts: [],
+                solutionsCount: 2,
               },
             },
           ],
@@ -921,6 +1066,19 @@ test('Student workflow: theme, lesson completion, Visualizer custom input + BR-0
   await expect(page).toHaveURL(/\/visualizer\/dijkstra/);
   await expect(page.getByRole('heading', { name: /Dijkstra Shortest Path/i })).toBeVisible();
   await expect(page.getByTestId('graph-svg')).toBeVisible();
+
+  await page.getByLabel('Algorithm / Structure').selectOption('kmp-pattern-matching');
+  await expect(page).toHaveURL(/\/visualizer\/kmp-pattern-matching/);
+  await expect(page.getByTestId('string-pattern-renderer')).toBeVisible();
+  await page.getByLabel(/^Text$/i).fill('hellohello');
+  await page.getByLabel(/^Pattern$/i).fill('llo');
+  await page.getByRole('button', { name: 'Apply Input' }).click();
+  await expect(page.getByText('KMP matched "llo" in "hellohello".')).toBeVisible();
+
+  await page.getByLabel('Algorithm / Structure').selectOption('n-queens');
+  await expect(page).toHaveURL(/\/visualizer\/n-queens/);
+  await expect(page.getByTestId('backtracking-renderer')).toBeVisible();
+  await expect(page.getByText('Solutions: 2')).toBeVisible();
 
   await page.getByRole('button', { name: /Browse Categories \(14\)/i }).click();
   await expect(page.getByText('Category 1: Arrays & Basic Techniques')).toBeVisible();

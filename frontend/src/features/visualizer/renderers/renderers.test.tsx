@@ -1,8 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ArrayBarRenderer } from '@/features/visualizer/renderers/ArrayBarRenderer';
+import { BacktrackingBoardRenderer } from '@/features/visualizer/renderers/BacktrackingBoardRenderer';
+import { DpGridRenderer } from '@/features/visualizer/renderers/DpGridRenderer';
 import { GraphRenderer } from '@/features/visualizer/renderers/GraphRenderer';
 import { LinearStructureRenderer } from '@/features/visualizer/renderers/LinearStructureRenderer';
+import { StringPatternRenderer } from '@/features/visualizer/renderers/StringPatternRenderer';
 import { TreeRenderer } from '@/features/visualizer/renderers/TreeRenderer';
 
 describe('Visualization Renderers', () => {
@@ -153,5 +156,106 @@ describe('Visualization Renderers', () => {
     expect(screen.getByText(/Shortest Distances/i)).toBeInTheDocument();
     expect(screen.getByText(/dist\[1\] = INF/i)).toBeInTheDocument();
     expect(screen.getByText(/dist\[2\] = 1/i)).toBeInTheDocument();
+  });
+
+  it('renders DpGridRenderer with row/col labels, active cell, dependencies, and reconstruction mode', () => {
+    render(
+      <DpGridRenderer
+        snapshot={{
+          grid: [
+            [0, 0, 0],
+            [0, 1, 1],
+          ],
+          rowLabels: ['0 (empty)', 'I1 (w=1,v=1)'],
+          colLabels: ['0', '1', '2'],
+          activeCell: [1, 2],
+          dependencyCells: [
+            [0, 2],
+            [0, 1],
+          ],
+          highlightedCells: [[1, 2]],
+          mode: 'RECONSTRUCT',
+        }}
+        operationType="HIGHLIGHT"
+      />,
+    );
+
+    expect(screen.getByTestId('dp-grid-renderer')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: /Dynamic Programming table/i })).toBeInTheDocument();
+    expect(screen.getByText('Mode: RECONSTRUCT')).toBeInTheDocument();
+    expect(screen.getByText('I1 (w=1,v=1)')).toBeInTheDocument();
+    expect(screen.getByText('dp[1][2]')).toBeInTheDocument();
+  });
+
+  it('renders StringPatternRenderer with aligned pattern offset, cursors, matches, and LPS array', () => {
+    render(
+      <StringPatternRenderer
+        snapshot={{
+          text: 'ababcababd',
+          pattern: 'ababd',
+          textIndex: 9,
+          patternIndex: 4,
+          patternOffset: 5,
+          matchedIndices: [5],
+          auxArray: [0, 0, 1, 2, 0],
+          auxLabel: 'LPS',
+        }}
+        operationType="FOUND"
+      />,
+    );
+
+    expect(screen.getByTestId('string-pattern-renderer')).toBeInTheDocument();
+    expect(screen.getByText('Match Found')).toBeInTheDocument();
+    expect(screen.getByText('Offset: 5')).toBeInTheDocument();
+    expect(screen.getByText('i=9')).toBeInTheDocument();
+    expect(screen.getByText('j=4')).toBeInTheDocument();
+    expect(screen.getByText('@5')).toBeInTheDocument();
+    expect(screen.getByText('LPS')).toBeInTheDocument();
+  });
+
+  it('renders BacktrackingBoardRenderer for N-Queens board and Subsets/Permutations decision paths', () => {
+    const { rerender } = render(
+      <BacktrackingBoardRenderer
+        slug="n-queens"
+        snapshot={{
+          board: [
+            [0, 1, 0, 0],
+            [0, 0, 0, 1],
+            [1, 0, 0, 0],
+            [0, 0, 0, 0],
+          ],
+          row: 3,
+          col: 2,
+          conflicts: [[1, 3]],
+          solutionsCount: 1,
+        }}
+        operationType="COMPARE"
+      />,
+    );
+
+    expect(screen.getByTestId('backtracking-renderer')).toBeInTheDocument();
+    expect(screen.getByRole('grid', { name: /4 by 4 N-Queens board/i })).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Queen')).toHaveLength(3);
+    expect(screen.getByText('Solutions: 1')).toBeInTheDocument();
+    expect(screen.getByText('Conflicts: 1')).toBeInTheDocument();
+
+    rerender(
+      <BacktrackingBoardRenderer
+        slug="permutations"
+        snapshot={{
+          candidates: [1, 2, 3],
+          path: [1, 3],
+          used: [true, false, true],
+          solutions: [[1, 2, 3]],
+          action: 'CHOOSE',
+        }}
+        operationType="ASSIGN"
+      />,
+    );
+
+    expect(screen.getByText('Action: CHOOSE')).toBeInTheDocument();
+    expect(screen.getByText('Collected Solutions (1)')).toBeInTheDocument();
+    expect(screen.getByText('[1, 2, 3]')).toBeInTheDocument();
+    expect(screen.getAllByText('used')).toHaveLength(2);
   });
 });

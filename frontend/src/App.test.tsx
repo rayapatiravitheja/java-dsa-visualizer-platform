@@ -1,6 +1,10 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { App } from '@/App';
+import { App, AppRoutes } from '@/App';
+import { AiTutorProvider } from '@/features/ai-tutor/AiTutorContext';
+import { AuthProvider } from '@/features/auth/AuthContext';
+import { ThemeProvider } from '@/shared/theme/ThemeContext';
 
 describe('App routing and landing shell', () => {
   beforeEach(() => {
@@ -23,5 +27,78 @@ describe('App routing and landing shell', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText(/API: UP/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Toggle color theme/i })).toBeInTheDocument();
+  });
+
+  it('resolves lazy-loaded protected routes cleanly inside Suspense when authenticated', async () => {
+    localStorage.setItem('algoviz.refreshToken', 'test-refresh');
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/v1/auth/refresh')) {
+        return new Response(
+          JSON.stringify({
+            accessToken: 'test-access',
+            refreshToken: 'test-refresh',
+            tokenType: 'Bearer',
+            expiresInSeconds: 900,
+            user: {
+              id: 'u-1',
+              email: 'ada@algoviz.dev',
+              username: 'ada',
+              displayName: 'Ada Lovelace',
+              bio: null,
+              role: 'STUDENT',
+              active: true,
+              themePreference: 'SYSTEM',
+              dailyGoalMinutes: 30,
+              leaderboardOptIn: true,
+              createdAt: '2026-12-08T00:00:00Z',
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/v1/analytics/me/summary')) {
+        return new Response(
+          JSON.stringify({
+            completedLessons: 1,
+            totalLessons: 3,
+            solvedChallenges: 1,
+            totalChallenges: 2,
+            recentActivities: [],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/v1/gamification/me')) {
+        return new Response(
+          JSON.stringify({
+            totalXp: 100,
+            currentStreakDays: 2,
+            longestStreakDays: 2,
+            badges: [],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/v1/analytics/me/recommendations')) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <AiTutorProvider>
+            <MemoryRouter initialEntries={['/dashboard']}>
+              <AppRoutes />
+            </MemoryRouter>
+          </AiTutorProvider>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByText(/Welcome back, Ada Lovelace/i)).toBeInTheDocument();
   });
 });
