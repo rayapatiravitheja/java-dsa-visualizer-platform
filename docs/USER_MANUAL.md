@@ -34,20 +34,22 @@ Once signed in, the left navigation rail gives role-appropriate access:
 ## 2. Student Guide
 
 ### 2.1 Browsing Courses, Lessons & Completion Tracking
-1. Open **Courses & Lessons** (`/courses`) and select a course (e.g., *Java Data Structures & Algorithms Foundations*).
-2. Expand any published topic (*Sorting & Searching* or *Linear & Tree Data Structures*) to launch a lesson (`/lessons/:slug`), linked visualizer, coding challenge, or topic MCQ assessment (`/assessments/:slug`).
+1. Open **Courses & Lessons** (`/courses`) and browse the `3` seeded progression courses (*Java Data Structures & Algorithms Foundations*, *Core Structures & Pattern Techniques*, and *Algorithmic Paradigms & Advanced Java*).
+2. Expand any of the `8` published topics spanning all `14` DSA categories to launch a lesson (`/lessons/:slug`), linked visualizer, coding challenge, or topic MCQ assessment (`/assessments/:slug`).
 3. Inside a lesson, review the Markdown concept breakdown, Big-O time/space complexity notes, and reference Java 21 code snippet. Click **Mark Completed** (idempotent per lesson) to record your progress and trigger XP/streak updates.
 
 ### 2.2 Algorithm Visualizer & DS Laboratory
-- **Category-Wise Catalog (`209` Algorithms across `14` Categories, including `30` Live Interactive Visualizers):**
-  - Open **Algorithm Directory** inside `/visualizer` (or use the category-grouped dropdown) to browse all `14` DSA categories in curriculum order, filter by category pills or keyword search, and launch any module:
+- **Category-Wise Catalog (`209` Algorithms across `14` Categories, including `39` Live Interactive Visualizers):**
+  - Click **Browse Categories (14)** inside `/visualizer` (or use the category-grouped dropdown) to browse all `14` DSA categories in curriculum order, filter by category pills or keyword search, and launch any module:
     1. *Arrays & Basic Techniques (`13`):* `9` live traces (`linear-search`, `binary-search`, `lower-upper-bound`, `kadane-algorithm`, `moores-voting`, `dutch-national-flag`, `two-pointers`, `sliding-window-fixed`, `prefix-sum`) + reference modules.
     2. *Sorting Algorithms (`11`):* `9` live traces (`bubble-sort`, `selection-sort`, `insertion-sort`, `merge-sort`, `quick-sort`, `heap-sort`, `counting-sort`, `radix-sort`, `shell-sort`) + reference modules.
-    3. *String Algorithms (`11`)*, *Linked List Algorithms (`12`)* (`linked-list` live), *Stack & Queue Algorithms (`14`)* (`stack`, `queue` live), *Tree Algorithms (`28`)* (`bst`, `binary-heap`, `avl` live), *Graph Algorithms (`30`)* (`bfs`, `dfs`, `dijkstra` live).
-    4. *Dynamic Programming (`28`):* `2` live traces (`fibonacci-dp`, `coin-change-dp`) + reference modules; *Greedy (`12`)*, *Backtracking (`12`)*, *Bit Manipulation (`12`)*, *Mathematical (`15`)* (`sieve-of-eratosthenes` live), *Computational Geometry (`6`)*, *Concurrency & Advanced (`5`)*.
+    3. *String Algorithms (`11`):* `3` live traces (`kmp-pattern-matching`, `rabin-karp`, `z-algorithm`) rendered via **String Pattern Matcher** + reference modules.
+    4. *Linked List Algorithms (`12`)* (`linked-list` live), *Stack & Queue Algorithms (`14`)* (`stack`, `queue` live), *Tree Algorithms (`28`)* (`bst`, `binary-heap`, `avl` live), *Graph Algorithms (`30`)* (`bfs`, `dfs`, `dijkstra` live).
+    5. *Dynamic Programming (`28`):* `5` live traces (`fibonacci-dp`, `coin-change-dp` + 2D grid traces `zero-one-knapsack`, `longest-common-subsequence`, `edit-distance`) + reference modules.
+    6. *Greedy (`12`)*, *Backtracking (`12`)* (`3` live traces: `n-queens`, `subsets-power-set`, `permutations`), *Bit Manipulation (`12`)*, *Mathematical (`15`)* (`sieve-of-eratosthenes` live), *Computational Geometry (`6`)*, *Concurrency & Advanced (`5`)*.
 - **Interactive Traces vs Reference-Only Modules:**
-  - Algorithms marked **Live Trace** (`30` modules) render animated visual diffs (Array/Bars, Graph/Tree, Recursion/DP steps) with dynamic parameter inputs driven by each module's `defaultInput` (e.g., Target `n` / `amount`, Coins, Target Key, Window Size, or Custom Integer Array up to `30` elements per `BR-002`).
-  - **Reference-Only** modules (`179` modules) display complexity analysis, stability & Java implementation notes (`javaNote`), and full Java 21 source code without calling `/trace`. Click **Try in Java Sandbox** to open `/sandbox` pre-loaded with the module's reference Java code.
+  - Algorithms marked **Live Trace** (`39` modules) render animated visual diffs across specialized canvases (**Array/Bars**, **Graph/Tree**, **String Pattern Matcher** with LPS/Z-Array strips, **2D DP Grid**, and **Backtracking Board & Paths**) with dynamic inputs (`textInput`/`patternInput`, `Weights` + `Values` + `Capacity W`, `Board Size N`, or integer arrays up to `30` elements per `BR-002`).
+  - **Reference-Only** modules (`170` modules) display complexity analysis, stability & Java implementation notes (`javaNote`), and full Java 21 source code without calling `/trace`. Click **Try in Java Sandbox** to open `/sandbox` pre-loaded with a compilable `public class Main` wrapper around the module's reference Java code.
 - **Synchronized Code & Playback Controls:**
   - Use the transport controls (**Play / Pause**, **Previous Step**, **Next Step**, **Reset**, step scrubber, and speed selector from `0.25x` to `4x`) or focus the player and use keyboard shortcuts:
     `Space` (Play / Pause) · `ArrowRight` (Next step) · `ArrowLeft` (Previous step) · `Home` (First step) · `End` (Last step).
