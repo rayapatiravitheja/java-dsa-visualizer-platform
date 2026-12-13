@@ -1,18 +1,23 @@
 package com.algoviz.learning.seed;
 
 import com.algoviz.algorithm.api.AlgorithmModuleService;
+import com.algoviz.algorithm.service.AlgorithmCatalogLoader;
 import com.algoviz.learning.api.LearningModuleService;
 import com.algoviz.learning.domain.CourseDifficulty;
 import com.algoviz.learning.domain.PublishStatus;
 import com.algoviz.practice.api.PracticeModuleService;
 import com.algoviz.practice.domain.ChallengeDifficulty;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
@@ -27,21 +32,43 @@ import org.springframework.stereotype.Component;
 public class CurriculumSeedRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(CurriculumSeedRunner.class);
+    private static final int MAX_RAG_TITLE_LENGTH = 200;
 
     private final AlgorithmModuleService algorithmService;
     private final LearningModuleService learningService;
     private final PracticeModuleService practiceService;
     private final ResourcePatternResolver resourceResolver;
+    private final AlgorithmCatalogLoader catalogLoader;
+    private final CurriculumExpansionLoader expansionLoader;
 
     public CurriculumSeedRunner(
             AlgorithmModuleService algorithmService,
             LearningModuleService learningService,
             PracticeModuleService practiceService,
             ResourcePatternResolver resourceResolver) {
+        this(
+                algorithmService,
+                learningService,
+                practiceService,
+                resourceResolver,
+                new AlgorithmCatalogLoader(new ObjectMapper()),
+                new CurriculumExpansionLoader(new ObjectMapper()));
+    }
+
+    @Autowired
+    public CurriculumSeedRunner(
+            AlgorithmModuleService algorithmService,
+            LearningModuleService learningService,
+            PracticeModuleService practiceService,
+            ResourcePatternResolver resourceResolver,
+            AlgorithmCatalogLoader catalogLoader,
+            CurriculumExpansionLoader expansionLoader) {
         this.algorithmService = algorithmService;
         this.learningService = learningService;
         this.practiceService = practiceService;
         this.resourceResolver = resourceResolver;
+        this.catalogLoader = catalogLoader;
+        this.expansionLoader = expansionLoader;
     }
 
     @Override
@@ -265,8 +292,95 @@ public class CurriculumSeedRunner implements ApplicationRunner {
                                         "Inorder traversal visits left subtree, node, then right subtree, yielding non-decreasing sorted keys."))),
                 PublishStatus.PUBLISHED);
 
+        seedCurriculumExpansion();
+
         int ragDocsLoaded = seedStandaloneRagCorpus();
         log.info("Idempotent Git-seeded DSA curriculum loaded ({} standalone RAG docs)", ragDocsLoaded);
+    }
+
+    private void seedCurriculumExpansion() {
+        for (CurriculumExpansionLoader.CourseSeed courseSeed :
+                expansionLoader.loadExpansion().courses()) {
+            var course = learningService.upsertSeedCourse(
+                    new LearningModuleService.UpsertCourseRequest(
+                            courseSeed.slug(),
+                            courseSeed.title(),
+                            courseSeed.description(),
+                            courseSeed.difficulty(),
+                            courseSeed.sortOrder()),
+                    PublishStatus.PUBLISHED);
+
+            for (CurriculumExpansionLoader.TopicSeed topicSeed : courseSeed.topics()) {
+                var topic = learningService.upsertSeedTopic(new LearningModuleService.UpsertTopicRequest(
+                        course.id(),
+                        topicSeed.slug(),
+                        topicSeed.title(),
+                        topicSeed.description(),
+                        topicSeed.sortOrder(),
+                        PublishStatus.PUBLISHED));
+
+                for (CurriculumExpansionLoader.LessonSeed lessonSeed : topicSeed.lessons()) {
+                    learningService.upsertSeedLesson(
+                            new LearningModuleService.UpsertLessonRequest(
+                                    topic.id(),
+                                    lessonSeed.slug(),
+                                    lessonSeed.title(),
+                                    lessonSeed.contentMarkdown(),
+                                    lessonSeed.timeComplexity(),
+                                    lessonSeed.spaceComplexity(),
+                                    lessonSeed.referenceJavaCode(),
+                                    lessonSeed.linkedAlgorithmSlug(),
+                                    lessonSeed.sortOrder()),
+                            PublishStatus.PUBLISHED);
+                }
+
+                for (CurriculumExpansionLoader.ChallengeSeed challengeSeed : topicSeed.challenges()) {
+                    List<PracticeModuleService.TestCaseInput> testCases = challengeSeed.testCases().stream()
+                            .map(tc -> new PracticeModuleService.TestCaseInput(
+                                    tc.ordinal(),
+                                    tc.inputPayload(),
+                                    tc.expectedOutput(),
+                                    tc.isHidden(),
+                                    tc.explanation()))
+                            .toList();
+                    practiceService.upsertSeedChallenge(
+                            new PracticeModuleService.UpsertChallengeRequest(
+                                    topic.id(),
+                                    challengeSeed.slug(),
+                                    challengeSeed.title(),
+                                    challengeSeed.descriptionMarkdown(),
+                                    challengeSeed.difficulty(),
+                                    challengeSeed.starterCode(),
+                                    challengeSeed.methodSignature(),
+                                    challengeSeed.timeLimitMs(),
+                                    challengeSeed.memoryLimitMb(),
+                                    testCases),
+                            PublishStatus.PUBLISHED);
+                }
+
+                for (CurriculumExpansionLoader.QuizSeed quizSeed : topicSeed.quizzes()) {
+                    List<PracticeModuleService.QuizQuestionInput> questions = quizSeed.questions().stream()
+                            .map(q -> new PracticeModuleService.QuizQuestionInput(
+                                    q.ordinal(),
+                                    q.questionMarkdown(),
+                                    q.options().stream()
+                                            .map(opt -> new PracticeModuleService.QuizOption(opt.id(), opt.text()))
+                                            .toList(),
+                                    q.correctOptionId(),
+                                    q.explanationMarkdown()))
+                            .toList();
+                    practiceService.upsertSeedQuiz(
+                            new PracticeModuleService.UpsertQuizRequest(
+                                    topic.id(),
+                                    quizSeed.slug(),
+                                    quizSeed.title(),
+                                    quizSeed.description(),
+                                    quizSeed.passingScorePct(),
+                                    questions),
+                            PublishStatus.PUBLISHED);
+                }
+            }
+        }
     }
 
     private int seedStandaloneRagCorpus() {
@@ -275,6 +389,7 @@ public class CurriculumSeedRunner implements ApplicationRunner {
             Arrays.sort(
                     resources,
                     Comparator.comparing(r -> r.getFilename() != null ? r.getFilename() : ""));
+            Set<String> deepRagSlugs = new HashSet<>();
             int count = 0;
             for (Resource resource : resources) {
                 String filename = resource.getFilename();
@@ -286,15 +401,57 @@ public class CurriculumSeedRunner implements ApplicationRunner {
                 if (markdown.isEmpty()) {
                     continue;
                 }
-                String title = extractMarkdownTitle(markdown, slug);
+                String title = truncateTitle(extractMarkdownTitle(markdown, slug));
                 learningService.upsertSeedRagDocument(
                         new LearningModuleService.UpsertRagDocumentRequest(slug, title, markdown));
+                deepRagSlugs.add(slug);
+                count++;
+            }
+
+            for (AlgorithmCatalogLoader.CatalogEntry entry : catalogLoader.loadCatalog()) {
+                if (deepRagSlugs.contains(entry.slug())) {
+                    continue;
+                }
+                String title = truncateTitle(entry.name() != null && !entry.name().isBlank()
+                        ? entry.name().trim()
+                        : entry.slug());
+                String markdown = buildCatalogRagMarkdown(entry);
+                learningService.upsertSeedRagDocument(
+                        new LearningModuleService.UpsertRagDocumentRequest(entry.slug(), title, markdown));
                 count++;
             }
             return count;
         } catch (IOException ex) {
             throw new IllegalStateException("Failed to load verified curriculum/rag markdown corpus", ex);
         }
+    }
+
+    private String buildCatalogRagMarkdown(AlgorithmCatalogLoader.CatalogEntry entry) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("# ").append(entry.name()).append("\n\n");
+        sb.append("**Category:** ").append(entry.category());
+        if (entry.subCategory() != null && !entry.subCategory().isBlank()) {
+            sb.append(" | **Subcategory:** ").append(entry.subCategory().trim());
+        }
+        sb.append("\n");
+        sb.append("**Complexity:** Time `")
+                .append(entry.timeComplexity())
+                .append("`, Space `")
+                .append(entry.spaceComplexity())
+                .append("`\n\n");
+        sb.append(entry.description().trim());
+        if (entry.javaNote() != null && !entry.javaNote().isBlank()) {
+            sb.append("\n\n**Java 21 Implementation Note:** ").append(entry.javaNote().trim());
+        }
+        return sb.toString();
+    }
+
+    private String truncateTitle(String title) {
+        String trimmed = title.trim();
+        if (trimmed.length() <= MAX_RAG_TITLE_LENGTH) {
+            return trimmed;
+        }
+        return trimmed.substring(0, MAX_RAG_TITLE_LENGTH);
     }
 
     private String extractMarkdownTitle(String markdown, String fallbackSlug) {

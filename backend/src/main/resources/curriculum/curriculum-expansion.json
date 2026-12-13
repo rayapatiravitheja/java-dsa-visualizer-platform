@@ -1,0 +1,825 @@
+{
+  "courses": [
+    {
+      "slug": "java-dsa-core-structures",
+      "title": "Java Core Structures & Graph Algorithms",
+      "description": "Master string pattern matching, linked lists, monotonic stacks, balanced trees, and weighted graph shortest paths in Java 21.",
+      "difficulty": "INTERMEDIATE",
+      "sortOrder": 2,
+      "topics": [
+        {
+          "slug": "strings-and-pattern-matching",
+          "title": "Strings & Pattern Matching",
+          "description": "Eliminate quadratic backtracking in substring search with KMP prefix functions, Rabin-Karp rolling hashes, and the Z-Algorithm.",
+          "sortOrder": 1,
+          "lessons": [
+            {
+              "slug": "kmp-prefix-function",
+              "title": "Knuth-Morris-Pratt (KMP) Prefix Function",
+              "contentMarkdown": "# Knuth-Morris-Pratt (KMP) Pattern Matching\nKMP precomputes the Longest Proper Prefix which is also a Suffix (`lps`) array for the pattern of length `m`.\nWhen a mismatch occurs at `pattern[j]`, instead of rewinding `text` index `i`, KMP jumps `j = lps[j - 1]` so every text character is inspected at most twice.\nThis guarantees worst-case linear time `O(n + m)` even on highly repetitive strings like `\"aaaaab\"`.",
+              "timeComplexity": "O(n + m)",
+              "spaceComplexity": "O(m)",
+              "referenceJavaCode": "public static int kmpSearch(String text, String pattern) {\n    if (pattern.isEmpty()) return 0;\n    int[] lps = buildLps(pattern);\n    int i = 0, j = 0;\n    while (i < text.length()) {\n        if (text.charAt(i) == pattern.charAt(j)) {\n            i++; j++;\n            if (j == pattern.length()) return i - j;\n        } else if (j > 0) {\n            j = lps[j - 1];\n        } else {\n            i++;\n        }\n    }\n    return -1;\n}\nprivate static int[] buildLps(String p) {\n    int[] lps = new int[p.length()];\n    for (int i = 1, len = 0; i < p.length(); ) {\n        if (p.charAt(i) == p.charAt(len)) lps[i++] = ++len;\n        else if (len > 0) len = lps[len - 1];\n        else lps[i++] = 0;\n    }\n    return lps;\n}",
+              "linkedAlgorithmSlug": "kmp-pattern-matching",
+              "sortOrder": 1
+            },
+            {
+              "slug": "rabin-karp-rolling-hash",
+              "title": "Rabin-Karp Rolling Hash",
+              "contentMarkdown": "# Rabin-Karp Rolling Hash\nRabin-Karp treats each substring of length `m` as a base-`d` polynomial modulo a large prime `q`.\nSliding the window one character right updates the hash in `O(1)` arithmetic operations by subtracting the outgoing leading digit and adding the incoming trailing digit.\nWhenever the rolling hash equals the pattern hash, an exact character-by-character verification guards against spurious hash collisions.",
+              "timeComplexity": "O(n + m) avg, O(n * m) worst",
+              "spaceComplexity": "O(1)",
+              "referenceJavaCode": "public static int rabinKarp(String text, String pattern) {\n    int n = text.length(), m = pattern.length();\n    if (m > n) return -1;\n    long base = 256, mod = 1_000_000_007L, h = 1, pHash = 0, tHash = 0;\n    for (int i = 0; i < m - 1; i++) h = (h * base) % mod;\n    for (int i = 0; i < m; i++) {\n        pHash = (pHash * base + pattern.charAt(i)) % mod;\n        tHash = (tHash * base + text.charAt(i)) % mod;\n    }\n    for (int i = 0; i <= n - m; i++) {\n        if (pHash == tHash && text.regionMatches(i, pattern, 0, m)) return i;\n        if (i < n - m) {\n            tHash = (base * (tHash - text.charAt(i) * h) + text.charAt(i + m)) % mod;\n            if (tHash < 0) tHash += mod;\n        }\n    }\n    return -1;\n}",
+              "linkedAlgorithmSlug": "rabin-karp",
+              "sortOrder": 2
+            },
+            {
+              "slug": "z-algorithm-linear-matching",
+              "title": "Z-Algorithm & Z-Box Windowing",
+              "contentMarkdown": "# Z-Algorithm Linear Pattern Matching\nThe Z-array stores at each index `k` of `pattern + \"$\" + text` the length of the longest substring starting at `k` that matches a prefix of the combined string.\nBy maintaining the rightmost matching Z-box `[L, R]`, previously matched characters are reused in `O(1)` before extending `R` monotonically.\nAny position `k > pattern.length()` with `Z[k] == pattern.length()` marks an exact match in `text`.",
+              "timeComplexity": "O(n + m)",
+              "spaceComplexity": "O(n + m)",
+              "referenceJavaCode": "public static int[] computeZ(String s) {\n    int n = s.length();\n    int[] z = new int[n];\n    int l = 0, r = 0;\n    for (int i = 1; i < n; i++) {\n        if (i <= r) z[i] = Math.min(r - i + 1, z[i - l]);\n        while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) z[i]++;\n        if (i + z[i] - 1 > r) { l = i; r = i + z[i] - 1; }\n    }\n    return z;\n}",
+              "linkedAlgorithmSlug": "z-algorithm",
+              "sortOrder": 3
+            }
+          ],
+          "challenges": [
+            {
+              "slug": "kmp-first-occurrence-java",
+              "title": "Find First Substring Occurrence (KMP)",
+              "descriptionMarkdown": "Given two strings `haystack` and `needle`, return the zero-based index of the first occurrence of `needle` in `haystack`, or `-1` if `needle` is not part of `haystack`.",
+              "difficulty": "EASY",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int strStr(String haystack, String needle) {\n        // Implement KMP pattern matching in O(n + m)\n        return -1;\n    }\n}",
+              "methodSignature": "int strStr(String haystack, String needle)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "hello|ll",
+                  "expectedOutput": "2",
+                  "isHidden": false,
+                  "explanation": "\"ll\" starts at index 2 in \"hello\""
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "aaaaa|bba",
+                  "expectedOutput": "-1",
+                  "isHidden": false,
+                  "explanation": "\"bba\" does not occur in \"aaaaa\""
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "ababcabcabababd|ababd",
+                  "expectedOutput": "10",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "algorithm|alg",
+                  "expectedOutput": "0",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            }
+          ],
+          "quizzes": [
+            {
+              "slug": "strings-pattern-matching-quiz",
+              "title": "String Pattern Matching Assessment",
+              "description": "Evaluate KMP prefix fallback, Rabin-Karp rolling hashes, and Z-Algorithm bounds.",
+              "passingScorePct": 70,
+              "questions": [
+                {
+                  "ordinal": 1,
+                  "questionMarkdown": "In KMP, what does `lps[i]` represent for pattern prefix `pattern[0..i]`?",
+                  "options": [
+                    { "id": "a", "text": "The length of the longest proper prefix that is also a suffix of pattern[0..i]" },
+                    { "id": "b", "text": "The total number of distinct characters in pattern[0..i]" },
+                    { "id": "c", "text": "The index of the last mismatch inside text" }
+                  ],
+                  "correctOptionId": "a",
+                  "explanationMarkdown": "KMP stores the longest proper prefix-suffix length so mismatches shift the pattern without moving the text pointer backward."
+                },
+                {
+                  "ordinal": 2,
+                  "questionMarkdown": "Why must Rabin-Karp perform a character-by-character check when `textHash == patternHash`?",
+                  "options": [
+                    { "id": "a", "text": "To compute the LPS array lazily" },
+                    { "id": "b", "text": "Because distinct strings can collide under modular hashing" },
+                    { "id": "c", "text": "Because rolling hash only hashes the first character" }
+                  ],
+                  "correctOptionId": "b",
+                  "explanationMarkdown": "Modular arithmetic maps arbitrarily long strings into a finite range, so hash equality is necessary but not sufficient for string equality."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slug": "linked-lists-and-monotonic-stacks",
+          "title": "Linked Lists & Monotonic Stacks",
+          "description": "Manipulate node pointers in-place without extra memory and solve next-greater-element problems in linear time using monotonic stacks.",
+          "sortOrder": 2,
+          "lessons": [
+            {
+              "slug": "singly-linked-list-pointers",
+              "title": "Singly Linked List Pointer Mechanics",
+              "contentMarkdown": "# Singly Linked Lists\nA singly linked list stores elements in discontiguous heap nodes where each node holds `val` and a `next` reference.\nInserting or deleting at the head takes `O(1)` time, while locating an arbitrary index requires `O(n)` sequential traversal.\nUsing a sentinel `dummy` node before `head` eliminates special-case branches when the head itself is modified.",
+              "timeComplexity": "O(1) head insert, O(n) search",
+              "spaceComplexity": "O(n)",
+              "referenceJavaCode": "static class ListNode {\n    int val;\n    ListNode next;\n    ListNode(int val) { this.val = val; }\n}\npublic static ListNode insertHead(ListNode head, int val) {\n    ListNode node = new ListNode(val);\n    node.next = head;\n    return node;\n}",
+              "linkedAlgorithmSlug": "linked-list",
+              "sortOrder": 1
+            },
+            {
+              "slug": "in-place-linked-list-reversal",
+              "title": "In-Place Iterative Reversal",
+              "contentMarkdown": "# Iterative Linked List Reversal\nReversing a linked list in-place requires tracking three pointers: `prev`, `curr`, and `nextTemp`.\nAt each step we save `curr.next`, redirect `curr.next = prev`, and advance both `prev = curr` and `curr = nextTemp`.\nWhen `curr` becomes `null`, `prev` points to the new head in `O(n)` time and `O(1)` auxiliary space.",
+              "timeComplexity": "O(n)",
+              "spaceComplexity": "O(1)",
+              "referenceJavaCode": "public static ListNode reverse(ListNode head) {\n    ListNode prev = null, curr = head;\n    while (curr != null) {\n        ListNode nextTemp = curr.next;\n        curr.next = prev;\n        prev = curr;\n        curr = nextTemp;\n    }\n    return prev;\n}",
+              "linkedAlgorithmSlug": "reverse-linked-list-iterative",
+              "sortOrder": 2
+            },
+            {
+              "slug": "monotonic-stack-next-greater",
+              "title": "Monotonic Stack & Next Greater Element",
+              "contentMarkdown": "# Monotonic Stack Pattern\nA monotonic decreasing stack keeps indices whose corresponding array values are strictly decreasing from bottom to top.\nWhen scanning `nums[i]`, any stacked index `idx` with `nums[idx] < nums[i]` immediately discovers its Next Greater Element and is popped.\nBecause every element is pushed and popped at most once, total runtime is strictly `O(n)`.",
+              "timeComplexity": "O(n)",
+              "spaceComplexity": "O(n)",
+              "referenceJavaCode": "public static int[] nextGreater(int[] nums) {\n    int n = nums.length;\n    int[] ans = new int[n];\n    Arrays.fill(ans, -1);\n    Deque<Integer> stack = new ArrayDeque<>();\n    for (int i = 0; i < n; i++) {\n        while (!stack.isEmpty() && nums[stack.peek()] < nums[i]) {\n            ans[stack.pop()] = nums[i];\n        }\n        stack.push(i);\n    }\n    return ans;\n}",
+              "linkedAlgorithmSlug": "monotonic-stack",
+              "sortOrder": 3
+            }
+          ],
+          "challenges": [
+            {
+              "slug": "reverse-sequence-java",
+              "title": "Reverse Sequence In-Place",
+              "descriptionMarkdown": "Given an integer array `nums` representing sequential node values, return a new array (or reverse `nums` in-place and return it) with all elements in reverse order.",
+              "difficulty": "EASY",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int[] reverseArray(int[] nums) {\n        // Swap elements from both ends inward in O(n) time, O(1) extra space\n        return nums;\n    }\n}",
+              "methodSignature": "int[] reverseArray(int[] nums)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "1,2,3,4",
+                  "expectedOutput": "[4,3,2,1]",
+                  "isHidden": false,
+                  "explanation": "Reversing [1,2,3,4] produces [4,3,2,1]"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "10,20",
+                  "expectedOutput": "[20,10]",
+                  "isHidden": false,
+                  "explanation": "Reversing [10,20] produces [20,10]"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "7",
+                  "expectedOutput": "[7]",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "",
+                  "expectedOutput": "[]",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            },
+            {
+              "slug": "next-greater-element-java",
+              "title": "Next Greater Element to the Right",
+              "descriptionMarkdown": "Given an integer array `nums`, return an array `ans` of the same length where `ans[i]` is the first strictly greater value to the right of index `i`, or `-1` if no greater value exists.",
+              "difficulty": "MEDIUM",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int[] nextGreaterRight(int[] nums) {\n        // Use an ArrayDeque monotonic decreasing stack for O(n) time\n        return new int[nums.length];\n    }\n}",
+              "methodSignature": "int[] nextGreaterRight(int[] nums)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "2,1,2,4,3",
+                  "expectedOutput": "[4,2,4,-1,-1]",
+                  "isHidden": false,
+                  "explanation": "2->4, 1->2, 2->4, 4->-1, 3->-1"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "4,3,2,1",
+                  "expectedOutput": "[-1,-1,-1,-1]",
+                  "isHidden": false,
+                  "explanation": "Strictly decreasing sequence has no greater element to the right"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "1,3,2,4",
+                  "expectedOutput": "[3,4,4,-1]",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "5",
+                  "expectedOutput": "[-1]",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            }
+          ],
+          "quizzes": [
+            {
+              "slug": "linked-lists-and-stacks-quiz",
+              "title": "Linked Lists & Monotonic Stacks Quiz",
+              "description": "Assess in-place pointer reversal and amortized linear stack complexity.",
+              "passingScorePct": 70,
+              "questions": [
+                {
+                  "ordinal": 1,
+                  "questionMarkdown": "How much extra space does iterative in-place singly linked list reversal require?",
+                  "options": [
+                    { "id": "a", "text": "O(1) constant auxiliary pointers" },
+                    { "id": "b", "text": "O(log n) stack frames" },
+                    { "id": "c", "text": "O(n) auxiliary array" }
+                  ],
+                  "correctOptionId": "a",
+                  "explanationMarkdown": "Iterative reversal maintains only prev, curr, and nextTemp references regardless of list length."
+                },
+                {
+                  "ordinal": 2,
+                  "questionMarkdown": "Why is a monotonic stack algorithm `O(n)` despite containing a nested `while` loop?",
+                  "options": [
+                    { "id": "a", "text": "The array is always sorted beforehand" },
+                    { "id": "b", "text": "Each array index is pushed once and popped at most once" },
+                    { "id": "c", "text": "The inner loop runs at most 2 iterations per element" }
+                  ],
+                  "correctOptionId": "b",
+                  "explanationMarkdown": "Amortized across all iterations, total pushes and pops cannot exceed 2n."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slug": "trees-and-weighted-graphs",
+          "title": "Trees & Weighted Graphs",
+          "description": "Preserve ordering invariants in Binary Search Trees and compute shortest paths in unweighted and weighted graphs.",
+          "sortOrder": 3,
+          "lessons": [
+            {
+              "slug": "binary-search-tree-operations",
+              "title": "Binary Search Tree (BST) Invariants",
+              "contentMarkdown": "# Binary Search Trees\nEvery node in a BST satisfies `left.val < node.val < right.val` recursively across its entire subtrees.\nSearch, insertion, and deletion run in `O(h)` time where `h` is tree height (`O(log n)` balanced, `O(n)` skewed).\nDeleting a node with two children replaces its value with its inorder successor (minimum in the right subtree).",
+              "timeComplexity": "O(h): O(log n) avg, O(n) worst",
+              "spaceComplexity": "O(h)",
+              "referenceJavaCode": "public static TreeNode insert(TreeNode root, int key) {\n    if (root == null) return new TreeNode(key);\n    if (key < root.val) root.left = insert(root.left, key);\n    else if (key > root.val) root.right = insert(root.right, key);\n    return root;\n}",
+              "linkedAlgorithmSlug": "bst",
+              "sortOrder": 1
+            },
+            {
+              "slug": "dijkstra-shortest-path-relaxation",
+              "title": "Dijkstra Shortest Path & Relaxation",
+              "contentMarkdown": "# Dijkstra's Shortest Path Algorithm\nFor graphs with non-negative edge weights (`w >= 0`), Dijkstra greedily settles the closest unvisited vertex using a min-`PriorityQueue`.\nEach outgoing edge `(u, v, w)` checks whether `dist[u] + w < dist[v]` and updates `dist[v]` when shorter.\nBecause Java's `PriorityQueue` lacks decrease-key, insert the updated pair and skip stale entries (`if (d > dist[u]) continue;`).",
+              "timeComplexity": "O((V + E) log V)",
+              "spaceComplexity": "O(V + E)",
+              "referenceJavaCode": "public static int[] dijkstra(int n, List<int[]>[] adj, int src) {\n    int[] dist = new int[n];\n    Arrays.fill(dist, Integer.MAX_VALUE);\n    dist[src] = 0;\n    PriorityQueue<int[]> pq = new PriorityQueue<>(Comparator.comparingInt(a -> a[0]));\n    pq.offer(new int[] {0, src});\n    while (!pq.isEmpty()) {\n        int[] cur = pq.poll();\n        if (cur[0] > dist[cur[1]]) continue;\n        for (int[] e : adj[cur[1]]) {\n            if (dist[cur[1]] + e[1] < dist[e[0]]) {\n                dist[e[0]] = dist[cur[1]] + e[1];\n                pq.offer(new int[] {dist[e[0]], e[0]});\n            }\n        }\n    }\n    return dist;\n}",
+              "linkedAlgorithmSlug": "dijkstra",
+              "sortOrder": 2
+            }
+          ],
+          "challenges": [
+            {
+              "slug": "network-reachability-bfs-java",
+              "title": "Shortest Hop Count in Graph (BFS)",
+              "descriptionMarkdown": "Given `n` vertices labeled `0` to `n - 1` and undirected edges `(fromNodes[i], toNodes[i])`, return the minimum number of edges (hops) needed to travel from `src` to `dst`, or `-1` if `dst` is unreachable.",
+              "difficulty": "MEDIUM",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int shortestHopCount(int n, int[] fromNodes, int[] toNodes, int src, int dst) {\n        // Build adjacency list and run Breadth-First Search from src\n        return -1;\n    }\n}",
+              "methodSignature": "int shortestHopCount(int n, int[] fromNodes, int[] toNodes, int src, int dst)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "4|0,1,2|1,2,3|0|3",
+                  "expectedOutput": "3",
+                  "isHidden": false,
+                  "explanation": "Path 0 -> 1 -> 2 -> 3 takes 3 hops"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "4|0,1|1,2|0|3",
+                  "expectedOutput": "-1",
+                  "isHidden": false,
+                  "explanation": "Vertex 3 is disconnected from component {0,1,2}"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "5|0,0,1,2,3|1,2,3,4,4|0|4",
+                  "expectedOutput": "2",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "3|0|1|2|2",
+                  "expectedOutput": "0",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            }
+          ],
+          "quizzes": [
+            {
+              "slug": "trees-and-graphs-quiz",
+              "title": "Trees & Graphs Assessment",
+              "description": "Verify BST invariants and Dijkstra greedy shortest-path assumptions.",
+              "passingScorePct": 70,
+              "questions": [
+                {
+                  "ordinal": 1,
+                  "questionMarkdown": "What happens to Dijkstra's greedy correctness if a graph contains negative edge weights?",
+                  "options": [
+                    { "id": "a", "text": "A settled vertex could later receive a shorter path, breaking greedy optimality" },
+                    { "id": "b", "text": "Dijkstra remains optimal as long as there are fewer than 100 edges" },
+                    { "id": "c", "text": "PriorityQueue automatically runs Bellman-Ford instead" }
+                  ],
+                  "correctOptionId": "a",
+                  "explanationMarkdown": "Dijkstra assumes path distances never decrease when extended; negative edges violate this monotonicity."
+                },
+                {
+                  "ordinal": 2,
+                  "questionMarkdown": "Which node replaces a deleted BST node that has both left and right children?",
+                  "options": [
+                    { "id": "a", "text": "Any leaf node in the tree" },
+                    { "id": "b", "text": "Its inorder successor (minimum of right subtree) or inorder predecessor" },
+                    { "id": "c", "text": "The root of the entire BST" }
+                  ],
+                  "correctOptionId": "b",
+                  "explanationMarkdown": "Replacing with the inorder successor preserves left < node < right ordering across all nodes."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "java-dsa-algorithmic-paradigms",
+      "title": "Java Algorithmic Paradigms & Advanced Topics",
+      "description": "Master 2D dynamic programming, greedy optimization, backtracking, bit manipulation, number theory, computational geometry, and Java concurrency.",
+      "difficulty": "ADVANCED",
+      "sortOrder": 3,
+      "topics": [
+        {
+          "slug": "dynamic-programming-and-greedy",
+          "title": "Dynamic Programming & Greedy Choice",
+          "description": "Decompose overlapping subproblems with 2D DP tables (LCS, 0/1 Knapsack, Edit Distance) and recognize when greedy local choices are globally optimal.",
+          "sortOrder": 1,
+          "lessons": [
+            {
+              "slug": "longest-common-subsequence-dp",
+              "title": "Longest Common Subsequence (2D DP)",
+              "contentMarkdown": "# Longest Common Subsequence (LCS)\nLet `dp[i][j]` be the length of the LCS of prefixes `text1[0..i-1]` and `text2[0..j-1]`.\nIf `text1.charAt(i - 1) == text2.charAt(j - 1)`, then `dp[i][j] = 1 + dp[i - 1][j - 1]`; otherwise `dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1])`.\nTabulation fills the `(m + 1) x (n + 1)` grid row by row in `O(m * n)` time.",
+              "timeComplexity": "O(m * n)",
+              "spaceComplexity": "O(m * n)",
+              "referenceJavaCode": "public static int lcs(String a, String b) {\n    int m = a.length(), n = b.length();\n    int[][] dp = new int[m + 1][n + 1];\n    for (int i = 1; i <= m; i++) {\n        for (int j = 1; j <= n; j++) {\n            if (a.charAt(i - 1) == b.charAt(j - 1)) dp[i][j] = 1 + dp[i - 1][j - 1];\n            else dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);\n        }\n    }\n    return dp[m][n];\n}",
+              "linkedAlgorithmSlug": "longest-common-subsequence",
+              "sortOrder": 1
+            },
+            {
+              "slug": "zero-one-knapsack-tabulation",
+              "title": "0/1 Knapsack Tabulation",
+              "contentMarkdown": "# 0/1 Knapsack Problem\nGiven `n` items with weights `wt[i]` and values `val[i]` and capacity `W`, each item can be taken (`1`) or skipped (`0`).\nState `dp[i][w]` tracks the maximum value achievable using the first `i` items within weight limit `w`.\nTransition: `dp[i][w] = dp[i - 1][w]` if `wt[i - 1] > w`, else `Math.max(dp[i - 1][w], val[i - 1] + dp[i - 1][w - wt[i - 1]])`.",
+              "timeComplexity": "O(n * W)",
+              "spaceComplexity": "O(n * W)",
+              "referenceJavaCode": "public static int knapsack(int[] wt, int[] val, int W) {\n    int n = wt.length;\n    int[][] dp = new int[n + 1][W + 1];\n    for (int i = 1; i <= n; i++) {\n        for (int w = 0; w <= W; w++) {\n            dp[i][w] = dp[i - 1][w];\n            if (wt[i - 1] <= w) {\n                dp[i][w] = Math.max(dp[i][w], val[i - 1] + dp[i - 1][w - wt[i - 1]]);\n            }\n        }\n    }\n    return dp[n][W];\n}",
+              "linkedAlgorithmSlug": "zero-one-knapsack",
+              "sortOrder": 2
+            },
+            {
+              "slug": "edit-distance-levenshtein",
+              "title": "Edit Distance (Levenshtein)",
+              "contentMarkdown": "# Levenshtein Edit Distance\nEdit Distance computes the minimum single-character insertions, deletions, or replacements to transform `word1` into `word2`.\nBase cases initialize `dp[i][0] = i` and `dp[0][j] = j`.\nWhen characters differ, `dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])` corresponding to delete, insert, and replace.",
+              "timeComplexity": "O(m * n)",
+              "spaceComplexity": "O(m * n)",
+              "referenceJavaCode": "public static int minDistance(String w1, String w2) {\n    int m = w1.length(), n = w2.length();\n    int[][] dp = new int[m + 1][n + 1];\n    for (int i = 0; i <= m; i++) dp[i][0] = i;\n    for (int j = 0; j <= n; j++) dp[0][j] = j;\n    for (int i = 1; i <= m; i++) {\n        for (int j = 1; j <= n; j++) {\n            if (w1.charAt(i - 1) == w2.charAt(j - 1)) dp[i][j] = dp[i - 1][j - 1];\n            else dp[i][j] = 1 + Math.min(dp[i - 1][j - 1], Math.min(dp[i - 1][j], dp[i][j - 1]));\n        }\n    }\n    return dp[m][n];\n}",
+              "linkedAlgorithmSlug": "edit-distance",
+              "sortOrder": 3
+            },
+            {
+              "slug": "greedy-activity-selection",
+              "title": "Greedy Activity Selection",
+              "contentMarkdown": "# Greedy Activity Selection\nTo schedule the maximum number of non-overlapping intervals `[start, end]`, sort activities by **earliest finish time**.\nGreedily selecting the compatible activity that finishes earliest leaves the largest remaining timeline for future activities.\nAfter sorting in `O(n log n)`, a single `O(n)` pass collects the optimal schedule.",
+              "timeComplexity": "O(n log n)",
+              "spaceComplexity": "O(1) extra",
+              "referenceJavaCode": "public static int maxActivities(int[][] intervals) {\n    Arrays.sort(intervals, Comparator.comparingInt(a -> a[1]));\n    int count = 0, lastEnd = Integer.MIN_VALUE;\n    for (int[] iv : intervals) {\n        if (iv[0] >= lastEnd) {\n            count++;\n            lastEnd = iv[1];\n        }\n    }\n    return count;\n}",
+              "linkedAlgorithmSlug": "activity-selection",
+              "sortOrder": 4
+            }
+          ],
+          "challenges": [
+            {
+              "slug": "lcs-length-java",
+              "title": "Longest Common Subsequence Length",
+              "descriptionMarkdown": "Given two strings `text1` and `text2`, return the length of their longest common subsequence. A subsequence retains relative character order without requiring contiguity.",
+              "difficulty": "MEDIUM",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int longestCommonSubsequence(String text1, String text2) {\n        // Build 2D DP table of size (m + 1) x (n + 1)\n        return 0;\n    }\n}",
+              "methodSignature": "int longestCommonSubsequence(String text1, String text2)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "abcde|ace",
+                  "expectedOutput": "3",
+                  "isHidden": false,
+                  "explanation": "LCS is \"ace\" of length 3"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "abc|def",
+                  "expectedOutput": "0",
+                  "isHidden": false,
+                  "explanation": "No common characters exist"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "ABCBDAB|BDCABA",
+                  "expectedOutput": "4",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "aggtab|gxtxayb",
+                  "expectedOutput": "4",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            },
+            {
+              "slug": "knapsack-max-value-java",
+              "title": "0/1 Knapsack Maximum Value",
+              "descriptionMarkdown": "Given arrays `weights` and `values` for `n` items and a knapsack `capacity`, return the maximum total value achievable without exceeding `capacity`. Each item may be chosen at most once.",
+              "difficulty": "MEDIUM",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int knapsackMaxValue(int[] weights, int[] values, int capacity) {\n        // Implement 0/1 Knapsack dynamic programming\n        return 0;\n    }\n}",
+              "methodSignature": "int knapsackMaxValue(int[] weights, int[] values, int capacity)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "1,3,4,5|1,4,5,7|7",
+                  "expectedOutput": "9",
+                  "isHidden": false,
+                  "explanation": "Items with weights 3 and 4 give value 4 + 5 = 9"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "2,3,4|3,4,5|5",
+                  "expectedOutput": "7",
+                  "isHidden": false,
+                  "explanation": "Items with weights 2 and 3 give value 3 + 4 = 7"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "5,6|10,12|4",
+                  "expectedOutput": "0",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "1,2,3|10,15,40|6",
+                  "expectedOutput": "65",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            }
+          ],
+          "quizzes": [
+            {
+              "slug": "dp-and-greedy-quiz",
+              "title": "Dynamic Programming & Greedy Quiz",
+              "description": "Distinguish 2D DP state transitions from greedy interval selection rules.",
+              "passingScorePct": 70,
+              "questions": [
+                {
+                  "ordinal": 1,
+                  "questionMarkdown": "In 1D space-optimized 0/1 Knapsack (`int[] dp`), why must the capacity loop iterate downward from `W` to `wt[i]`?",
+                  "options": [
+                    { "id": "a", "text": "To ensure each item is used at most once instead of unbounded times" },
+                    { "id": "b", "text": "Because Java arrays cannot be indexed in ascending order" },
+                    { "id": "c", "text": "To sort weights automatically" }
+                  ],
+                  "correctOptionId": "a",
+                  "explanationMarkdown": "Iterating descending reads dp[w - wt[i]] from the previous item row rather than the already-updated current row."
+                },
+                {
+                  "ordinal": 2,
+                  "questionMarkdown": "Which sorting key guarantees optimal greedy selection in the classic unweighted Activity Selection problem?",
+                  "options": [
+                    { "id": "a", "text": "Shortest duration" },
+                    { "id": "b", "text": "Earliest start time" },
+                    { "id": "c", "text": "Earliest finish time" }
+                  ],
+                  "correctOptionId": "c",
+                  "explanationMarkdown": "Choosing the compatible interval with earliest finish time maximizes remaining schedule capacity."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slug": "backtracking-and-bit-manipulation",
+          "title": "Backtracking & Bit Manipulation",
+          "description": "Explore combinatorial search trees with constraint pruning (N-Queens, Subsets) and constant-time bitwise invariants.",
+          "sortOrder": 2,
+          "lessons": [
+            {
+              "slug": "n-queens-backtracking-pruning",
+              "title": "N-Queens Constraint Backtracking",
+              "contentMarkdown": "# N-Queens Backtracking\nPlace `n` queens on an `n x n` chessboard one row at a time so no two queens share a column, main diagonal (`row - col`), or anti-diagonal (`row + col`).\nTracking occupied columns and diagonals in boolean arrays checks conflict safety in `O(1)` before recursing to `row + 1`.\nUpon returning from recursion, unmark the column and diagonals to restore board state cleanly.",
+              "timeComplexity": "O(n!)",
+              "spaceComplexity": "O(n)",
+              "referenceJavaCode": "public static int totalNQueens(int n) {\n    return backtrack(0, n, new boolean[n], new boolean[2 * n], new boolean[2 * n]);\n}\nprivate static int backtrack(int r, int n, boolean[] cols, boolean[] d1, boolean[] d2) {\n    if (r == n) return 1;\n    int count = 0;\n    for (int c = 0; c < n; c++) {\n        int id1 = r - c + n, id2 = r + c;\n        if (cols[c] || d1[id1] || d2[id2]) continue;\n        cols[c] = d1[id1] = d2[id2] = true;\n        count += backtrack(r + 1, n, cols, d1, d2);\n        cols[c] = d1[id1] = d2[id2] = false;\n    }\n    return count;\n}",
+              "linkedAlgorithmSlug": "n-queens",
+              "sortOrder": 1
+            },
+            {
+              "slug": "power-set-subsets-recursion",
+              "title": "Subsets & Decision-Tree Recursion",
+              "contentMarkdown": "# Power Set Generation\nEvery element in an array of `n` distinct numbers has two choices: include it in the current `path` or skip it.\nCloning `new ArrayList<>(path)` at each recursive state (or leaf) yields all `2^n` subsets.\nRemember to call `path.remove(path.size() - 1)` right after the recursive branch returns.",
+              "timeComplexity": "O(n * 2^n)",
+              "spaceComplexity": "O(n) recursion stack",
+              "referenceJavaCode": "public static void dfsSubsets(int idx, int[] nums, List<Integer> path, List<List<Integer>> out) {\n    out.add(new ArrayList<>(path));\n    for (int i = idx; i < nums.length; i++) {\n        path.add(nums[i]);\n        dfsSubsets(i + 1, nums, path, out);\n        path.remove(path.size() - 1);\n    }\n}",
+              "linkedAlgorithmSlug": "subsets-power-set",
+              "sortOrder": 2
+            },
+            {
+              "slug": "xor-bit-manipulation-patterns",
+              "title": "XOR & Bitwise Invariants",
+              "contentMarkdown": "# Bitwise XOR Patterns\nBitwise XOR (`^`) is commutative, associative, satisfies `x ^ 0 = x`, and self-cancels `x ^ x = 0`.\nXOR-ing all numbers in an array where every value except one appears twice cancels every pair in `O(n)` time and `O(1)` space.\nSimilarly, `x & (x - 1)` clears the lowest set bit, enabling fast popcount via Brian Kernighan's algorithm.",
+              "timeComplexity": "O(n)",
+              "spaceComplexity": "O(1)",
+              "referenceJavaCode": "public static int singleNumber(int[] nums) {\n    int xor = 0;\n    for (int x : nums) xor ^= x;\n    return xor;\n}",
+              "linkedAlgorithmSlug": "single-number-xor",
+              "sortOrder": 3
+            }
+          ],
+          "challenges": [
+            {
+              "slug": "count-n-queens-java",
+              "title": "N-Queens Total Solutions",
+              "descriptionMarkdown": "Given an integer `n`, return the total number of distinct valid placements of `n` non-attacking queens on an `n x n` chessboard.",
+              "difficulty": "HARD",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int totalNQueens(int n) {\n        // Prune columns, (row - col) diagonals, and (row + col) anti-diagonals\n        return 0;\n    }\n}",
+              "methodSignature": "int totalNQueens(int n)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "4",
+                  "expectedOutput": "2",
+                  "isHidden": false,
+                  "explanation": "A 4x4 board admits 2 distinct queen configurations"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "1",
+                  "expectedOutput": "1",
+                  "isHidden": false,
+                  "explanation": "A 1x1 board admits 1 solution"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "5",
+                  "expectedOutput": "10",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "6",
+                  "expectedOutput": "4",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            },
+            {
+              "slug": "single-number-xor-java",
+              "title": "Find Unique Element via XOR",
+              "descriptionMarkdown": "Given a non-empty integer array `nums` where every element appears twice except for one unique element, find and return that single element in `O(n)` time and `O(1)` space.",
+              "difficulty": "EASY",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int singleNumber(int[] nums) {\n        // XOR all elements together\n        return 0;\n    }\n}",
+              "methodSignature": "int singleNumber(int[] nums)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "4,1,2,1,2",
+                  "expectedOutput": "4",
+                  "isHidden": false,
+                  "explanation": "1 and 2 cancel out, leaving 4"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "2,2,1",
+                  "expectedOutput": "1",
+                  "isHidden": false,
+                  "explanation": "2 cancels out, leaving 1"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "7",
+                  "expectedOutput": "7",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "-3,5,-3,9,5",
+                  "expectedOutput": "9",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            }
+          ],
+          "quizzes": [
+            {
+              "slug": "backtracking-and-bits-quiz",
+              "title": "Backtracking & Bit Manipulation Quiz",
+              "description": "Assess diagonal indexing in N-Queens and XOR algebraic properties.",
+              "passingScorePct": 70,
+              "questions": [
+                {
+                  "ordinal": 1,
+                  "questionMarkdown": "Which invariant identifies all cells on the same main diagonal (`\\`) of an `n x n` chessboard?",
+                  "options": [
+                    { "id": "a", "text": "row - col is constant" },
+                    { "id": "b", "text": "row * col is constant" },
+                    { "id": "c", "text": "row ^ col is constant" }
+                  ],
+                  "correctOptionId": "a",
+                  "explanationMarkdown": "Moving down-right increments both row and col by 1, keeping row - col invariant."
+                },
+                {
+                  "ordinal": 2,
+                  "questionMarkdown": "What is the result of `n & (n - 1)` for a positive integer `n`?",
+                  "options": [
+                    { "id": "a", "text": "Clears the highest set bit of n" },
+                    { "id": "b", "text": "Clears the lowest set bit of n" },
+                    { "id": "c", "text": "Flips every bit of n" }
+                  ],
+                  "correctOptionId": "b",
+                  "explanationMarkdown": "Subtracting 1 flips the rightmost 1 bit to 0 and trailing 0s to 1s; ANDing with n clears that rightmost 1 bit."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "slug": "math-geometry-and-concurrency",
+          "title": "Number Theory, Geometry & Concurrency",
+          "description": "Compute primes with the Sieve of Eratosthenes, construct convex hulls with Graham Scan, and coordinate threads via BlockingQueue.",
+          "sortOrder": 3,
+          "lessons": [
+            {
+              "slug": "sieve-of-eratosthenes-primes",
+              "title": "Sieve of Eratosthenes Prime Counting",
+              "contentMarkdown": "# Sieve of Eratosthenes\nThe Sieve of Eratosthenes marks composite multiples of each prime `p <= sqrt(n)` starting from `p * p`.\nBecause every composite `c < n` has a prime factor `<= sqrt(c)`, inner marking loops begin at `p * p` rather than `2 * p`.\nThe harmonic sum of primes yields `O(n log log n)` time complexity.",
+              "timeComplexity": "O(n log log n)",
+              "spaceComplexity": "O(n)",
+              "referenceJavaCode": "public static int countPrimes(int n) {\n    if (n <= 2) return 0;\n    boolean[] composite = new boolean[n];\n    for (int p = 2; p * p < n; p++) {\n        if (!composite[p]) {\n            for (int m = p * p; m < n; m += p) composite[m] = true;\n        }\n    }\n    int count = 0;\n    for (int i = 2; i < n; i++) if (!composite[i]) count++;\n    return count;\n}",
+              "linkedAlgorithmSlug": "sieve-of-eratosthenes",
+              "sortOrder": 1
+            },
+            {
+              "slug": "graham-scan-convex-hull",
+              "title": "Convex Hull via Graham Scan",
+              "contentMarkdown": "# Graham Scan Convex Hull\nGraham Scan selects the lowest-y (then leftmost-x) anchor point `P0` and sorts remaining points by polar angle around `P0`.\nScanning points in angular order, we pop from the hull stack whenever three consecutive points `(A, B, C)` make a non-left (clockwise or collinear) turn using the 2D cross product `(B - A) x (C - A) <= 0`.\nSorting dominates runtime at `O(n log n)`, while the stack pass runs in `O(n)`.",
+              "timeComplexity": "O(n log n)",
+              "spaceComplexity": "O(n)",
+              "referenceJavaCode": "public static long cross(int[] a, int[] b, int[] c) {\n    return (long) (b[0] - a[0]) * (c[1] - a[1]) - (long) (b[1] - a[1]) * (c[0] - a[0]);\n}",
+              "linkedAlgorithmSlug": "convex-hull-graham-scan",
+              "sortOrder": 2
+            },
+            {
+              "slug": "producer-consumer-blocking-queue",
+              "title": "Producer-Consumer with BlockingQueue",
+              "contentMarkdown": "# Bounded Producer-Consumer in Java\n`java.util.concurrent.BlockingQueue` (such as `ArrayBlockingQueue`) provides thread-safe FIFO coordination with built-in backpressure.\nProducers calling `queue.put(item)` block automatically when full, while consumers calling `queue.take()` block cleanly when empty—no manual `wait()`/`notifyAll()` loops needed.\nAlways use a poison-pill sentinel or thread interruption to terminate consumers deterministically.",
+              "timeComplexity": "O(1) bounded enqueue/dequeue",
+              "spaceComplexity": "O(capacity)",
+              "referenceJavaCode": "BlockingQueue<Integer> queue = new ArrayBlockingQueue<>(8);\nRunnable producer = () -> {\n    try { queue.put(42); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n};\nRunnable consumer = () -> {\n    try { int item = queue.take(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }\n};",
+              "linkedAlgorithmSlug": "producer-consumer-blocking-queue",
+              "sortOrder": 3
+            }
+          ],
+          "challenges": [
+            {
+              "slug": "count-primes-sieve-java",
+              "title": "Count Primes Strictly Less Than N",
+              "descriptionMarkdown": "Given a non-negative integer `n`, return the number of prime numbers that are strictly less than `n` using the Sieve of Eratosthenes.",
+              "difficulty": "MEDIUM",
+              "starterCode": "import java.util.*;\npublic class Solution {\n    public int countPrimes(int n) {\n        // Use boolean[] sieve marking multiples starting at p * p\n        return 0;\n    }\n}",
+              "methodSignature": "int countPrimes(int n)",
+              "timeLimitMs": 3000,
+              "memoryLimitMb": 256,
+              "testCases": [
+                {
+                  "ordinal": 1,
+                  "inputPayload": "10",
+                  "expectedOutput": "4",
+                  "isHidden": false,
+                  "explanation": "Primes < 10 are 2, 3, 5, 7"
+                },
+                {
+                  "ordinal": 2,
+                  "inputPayload": "0",
+                  "expectedOutput": "0",
+                  "isHidden": false,
+                  "explanation": "No primes are less than 0"
+                },
+                {
+                  "ordinal": 3,
+                  "inputPayload": "2",
+                  "expectedOutput": "0",
+                  "isHidden": true,
+                  "explanation": null
+                },
+                {
+                  "ordinal": 4,
+                  "inputPayload": "30",
+                  "expectedOutput": "10",
+                  "isHidden": true,
+                  "explanation": null
+                }
+              ]
+            }
+          ],
+          "quizzes": [
+            {
+              "slug": "math-geometry-concurrency-quiz",
+              "title": "Number Theory, Geometry & Concurrency Quiz",
+              "description": "Assess Sieve bounds, 2D cross-product orientation, and Java BlockingQueue semantics.",
+              "passingScorePct": 70,
+              "questions": [
+                {
+                  "ordinal": 1,
+                  "questionMarkdown": "In the Sieve of Eratosthenes, why can marking multiples of prime `p` begin at `p * p` instead of `2 * p`?",
+                  "options": [
+                    { "id": "a", "text": "Smaller multiples k * p (k < p) were already marked by prime factors of k" },
+                    { "id": "b", "text": "All numbers between 2*p and p*p are prime" },
+                    { "id": "c", "text": "Java boolean arrays default to true" }
+                  ],
+                  "correctOptionId": "a",
+                  "explanationMarkdown": "Any composite k * p with k < p has a prime divisor <= k < p and was therefore marked earlier."
+                },
+                {
+                  "ordinal": 2,
+                  "questionMarkdown": "In Graham Scan, if `(b.x - a.x)*(c.y - a.y) - (b.y - a.y)*(c.x - a.x) < 0`, what turn does `a -> b -> c` make?",
+                  "options": [
+                    { "id": "a", "text": "Counter-clockwise (left turn)" },
+                    { "id": "b", "text": "Clockwise (right turn)" },
+                    { "id": "c", "text": "Collinear" }
+                  ],
+                  "correctOptionId": "b",
+                  "explanationMarkdown": "A negative 2D cross product indicates a clockwise turn, so point b cannot remain on the convex hull."
+                },
+                {
+                  "ordinal": 3,
+                  "questionMarkdown": "Which `BlockingQueue` method blocks the calling producer thread until space becomes available in a full bounded queue?",
+                  "options": [
+                    { "id": "a", "text": "offer(e)" },
+                    { "id": "b", "text": "add(e)" },
+                    { "id": "c", "text": "put(e)" }
+                  ],
+                  "correctOptionId": "c",
+                  "explanationMarkdown": "add(e) throws IllegalStateException and offer(e) returns false immediately; put(e) blocks until capacity frees up."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
