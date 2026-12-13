@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Bot, Play, RotateCcw, Save } from 'lucide-react';
 import { useAiTutor } from '@/features/ai-tutor/aiTutorContextValue';
 import { MonacoJavaEditor } from '@/features/sandbox/MonacoJavaEditor';
@@ -46,9 +47,20 @@ function verdictVariant(
   return 'destructive';
 }
 
+interface SandboxLocationState {
+  sourceCode?: string;
+}
+
 export function JavaSandboxPage() {
   const { openTutor } = useAiTutor();
-  const [sourceCode, setSourceCode] = useState(DEFAULT_MAIN_JAVA);
+  const location = useLocation();
+  const locationState = location.state as SandboxLocationState | null;
+  const passedSourceCode =
+    typeof locationState?.sourceCode === 'string' && locationState.sourceCode.trim().length > 0
+      ? locationState.sourceCode
+      : null;
+
+  const [sourceCode, setSourceCode] = useState(passedSourceCode ?? DEFAULT_MAIN_JAVA);
   const [stdinPayload, setStdinPayload] = useState('');
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
@@ -58,6 +70,11 @@ export function JavaSandboxPage() {
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    if (passedSourceCode) {
+      return () => {
+        abortRef.current?.abort();
+      };
+    }
     let active = true;
     apiRequest<CodeDraftResponse>('/api/v1/drafts?contextType=SANDBOX')
       .then((draft) => {
@@ -78,7 +95,7 @@ export function JavaSandboxPage() {
       active = false;
       abortRef.current?.abort();
     };
-  }, []);
+  }, [passedSourceCode]);
 
   const handleSaveDraft = async () => {
     setError(null);

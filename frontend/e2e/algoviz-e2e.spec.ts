@@ -283,22 +283,56 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
         contentType: 'application/json',
         body: JSON.stringify([
           {
+            slug: 'kadane-algorithm',
+            name: "Kadane's Algorithm",
+            category: 'ARRAYS_TECHNIQUES',
+            subCategory: null,
+            priorityTier: 'P0',
+            timeComplexity: 'O(n)',
+            spaceComplexity: 'O(1)',
+            isDsLab: false,
+            traceSupported: true,
+            stable: null,
+            displayOrder: 4,
+          },
+          {
             slug: 'bubble-sort',
             name: 'Bubble Sort',
             category: 'SORTING',
+            subCategory: null,
             priorityTier: 'P0',
             timeComplexity: 'O(n^2)',
             spaceComplexity: 'O(1)',
             isDsLab: false,
+            traceSupported: true,
+            stable: true,
+            displayOrder: 1,
+          },
+          {
+            slug: 'tim-sort',
+            name: 'Tim Sort (Java Arrays.sort for objects)',
+            category: 'SORTING',
+            subCategory: null,
+            priorityTier: 'P1',
+            timeComplexity: 'Best O(n) | Avg O(n log n) | Worst O(n log n)',
+            spaceComplexity: 'O(n)',
+            isDsLab: false,
+            traceSupported: false,
+            stable: true,
+            displayOrder: 11,
           },
           {
             slug: 'dijkstra',
             name: 'Dijkstra Shortest Path',
             category: 'GRAPH',
+            subCategory: '7.2 Shortest Path',
             priorityTier: 'P2',
             timeComplexity: 'O((V+E) log V)',
             spaceComplexity: 'O(V+E)',
             isDsLab: false,
+            traceSupported: true,
+            stable: null,
+            displayOrder: 1,
           },
         ]),
       });
@@ -312,6 +346,7 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
           slug: 'bubble-sort',
           name: 'Bubble Sort',
           category: 'SORTING',
+          subCategory: null,
           priorityTier: 'P0',
           description: 'Repeated adjacent comparison sort.',
           timeComplexity: 'O(n^2)',
@@ -320,6 +355,37 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
           defaultInput: { arrayInput: [5, 1, 4, 2] },
           maxInputSize: 30,
           isDsLab: false,
+          traceSupported: true,
+          stable: true,
+          javaNote: null,
+          displayOrder: 1,
+        }),
+      });
+    }
+
+    if (pathname === '/api/v1/algorithms/tim-sort') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          slug: 'tim-sort',
+          name: 'Tim Sort (Java Arrays.sort for objects)',
+          category: 'SORTING',
+          subCategory: null,
+          priorityTier: 'P1',
+          description: 'Hybrid Merge + Insertion sort used by Arrays.sort(Object[]).',
+          timeComplexity: 'Best O(n) | Avg O(n log n) | Worst O(n log n)',
+          spaceComplexity: 'O(n)',
+          referenceJavaCode:
+            'public class Main {\n  public static void main(String[] args) {\n    System.out.println("TimSort Reference");\n  }\n}',
+          defaultInput: {},
+          maxInputSize: 30,
+          isDsLab: false,
+          traceSupported: false,
+          stable: true,
+          javaNote:
+            'Arrays.sort(int[]) -> Dual-Pivot QuickSort (primitives). Arrays.sort(Object[]) -> TimSort (stable).',
+          displayOrder: 11,
         }),
       });
     }
@@ -393,6 +459,7 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
           slug: 'dijkstra',
           name: 'Dijkstra Shortest Path',
           category: 'GRAPH',
+          subCategory: '7.2 Shortest Path',
           priorityTier: 'P2',
           description: 'Non-negative weighted shortest path.',
           timeComplexity: 'O((V+E) log V)',
@@ -411,6 +478,10 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
           },
           maxInputSize: 20,
           isDsLab: false,
+          traceSupported: true,
+          stable: null,
+          javaNote: null,
+          displayOrder: 1,
         }),
       });
     }
@@ -850,6 +921,17 @@ test('Student workflow: theme, lesson completion, Visualizer custom input + BR-0
   await expect(page).toHaveURL(/\/visualizer\/dijkstra/);
   await expect(page.getByRole('heading', { name: /Dijkstra Shortest Path/i })).toBeVisible();
   await expect(page.getByTestId('graph-svg')).toBeVisible();
+
+  await page.getByRole('button', { name: /Browse Categories \(14\)/i }).click();
+  await expect(page.getByText('Category 1: Arrays & Basic Techniques')).toBeVisible();
+  await expect(page.getByText('Category 2: Sorting Algorithms')).toBeVisible();
+  await page.getByRole('button', { name: /Tim Sort \(Java Arrays\.sort for objects\)/i }).click();
+  await expect(page).toHaveURL(/\/visualizer\/tim-sort/);
+  await expect(page.getByTestId('reference-only-view')).toBeVisible();
+  await expect(page.getByText(/Arrays\.sort\(Object\[\]\) -> TimSort \(stable\)/i)).toBeVisible();
+  await page.getByRole('button', { name: /Try in Java Sandbox/i }).click();
+  await expect(page).toHaveURL(/\/sandbox$/);
+  await expect(page.getByLabel(/Java 21 Source Code/i)).toHaveValue(/TimSort Reference/);
 
   await page.goto('/sandbox');
   await page.getByRole('button', { name: /Run Java/i }).click();

@@ -4,7 +4,23 @@ export type PriorityTier = 'P0' | 'P1' | 'P2';
 export type ThemePreference = 'LIGHT' | 'DARK' | 'SYSTEM';
 export type CourseDifficulty = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
 export type ChallengeDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
-export type AlgorithmCategory = 'SORTING' | 'SEARCHING' | 'LINEAR_DS' | 'TREE' | 'GRAPH';
+export type AlgorithmCategory =
+  | 'ARRAYS_TECHNIQUES'
+  | 'SORTING'
+  | 'STRINGS'
+  | 'LINKED_LIST'
+  | 'STACK_QUEUE'
+  | 'TREE'
+  | 'GRAPH'
+  | 'DYNAMIC_PROGRAMMING'
+  | 'GREEDY'
+  | 'BACKTRACKING'
+  | 'BIT_MANIPULATION'
+  | 'MATHEMATICAL'
+  | 'COMPUTATIONAL_GEOMETRY'
+  | 'CONCURRENCY_ADVANCED'
+  | 'SEARCHING'
+  | 'LINEAR_DS';
 export type ExecutionJobType = 'FREEFORM' | 'CHALLENGE';
 export type DraftContextType = 'SANDBOX' | 'CHALLENGE';
 export type ExecutionStatus =
@@ -187,16 +203,21 @@ export interface AlgorithmSummary {
   slug: string;
   name: string;
   category: AlgorithmCategory;
+  subCategory: string | null;
   priorityTier: PriorityTier;
   timeComplexity: string;
   spaceComplexity: string;
   isDsLab: boolean;
+  traceSupported: boolean;
+  stable: boolean | null;
+  displayOrder: number;
 }
 
 export interface AlgorithmDetailResponse {
   slug: string;
   name: string;
   category: AlgorithmCategory;
+  subCategory: string | null;
   priorityTier: PriorityTier;
   description: string;
   timeComplexity: string;
@@ -205,6 +226,10 @@ export interface AlgorithmDetailResponse {
   defaultInput: Record<string, unknown>;
   maxInputSize: number;
   isDsLab: boolean;
+  traceSupported: boolean;
+  stable: boolean | null;
+  javaNote: string | null;
+  displayOrder: number;
 }
 
 export interface TraceMetrics {
