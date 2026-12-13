@@ -259,6 +259,9 @@ export interface TraceRequest {
   arrayInput?: number[];
   targetValue?: number | null;
   graphInput?: Record<string, unknown> | null;
+  textInput?: string | null;
+  patternInput?: string | null;
+  valuesInput?: number[] | null;
 }
 
 export interface DsLabOperationRequest {

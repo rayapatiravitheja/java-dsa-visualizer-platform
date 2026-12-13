@@ -1972,6 +1972,23 @@ components:
           type: object
           nullable: true
           additionalProperties: true
+        textInput:
+          type: string
+          maxLength: 64
+          nullable: true
+        patternInput:
+          type: string
+          maxLength: 32
+          nullable: true
+        valuesInput:
+          type: array
+          minItems: 1
+          maxItems: 30
+          nullable: true
+          items:
+            type: integer
+            minimum: 0
+            maximum: 9999
 
     DsLabOperationRequest:
       type: object

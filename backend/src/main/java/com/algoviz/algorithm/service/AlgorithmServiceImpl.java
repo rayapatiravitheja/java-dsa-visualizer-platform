@@ -296,14 +296,39 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
         }
     }
 
-    private String buildTraceCacheKey(String slug, TraceRequest request) {
+    String buildTraceCacheKey(String slug, TraceRequest request) {
         try {
-            String payload = objectMapper.writeValueAsString(request);
+            Map<String, Object> canonical = new LinkedHashMap<>();
+            if (request != null) {
+                canonical.put("arrayInput", request.arrayInput());
+                canonical.put("targetValue", request.targetValue());
+                canonical.put("graphInput", canonicalizeValue(request.graphInput()));
+                canonical.put("textInput", request.textInput());
+                canonical.put("patternInput", request.patternInput());
+                canonical.put("valuesInput", request.valuesInput());
+            }
+            String payload = objectMapper.writeValueAsString(canonical);
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(payload.getBytes(StandardCharsets.UTF_8));
             return "viz:trace:" + slug + ":" + HexFormat.of().formatHex(digest);
         } catch (Exception ex) {
             return "viz:trace:" + slug + ":default";
         }
+    }
+
+    private Object canonicalizeValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> sorted = new LinkedHashMap<>();
+            map.entrySet().stream()
+                    .sorted(Map.Entry.comparingByKey(Comparator.nullsFirst(Comparator.comparing(String::valueOf))))
+                    .forEach(entry -> sorted.put(
+                            entry.getKey() == null ? null : String.valueOf(entry.getKey()),
+                            canonicalizeValue(entry.getValue())));
+            return sorted;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(this::canonicalizeValue).toList();
+        }
+        return value;
     }
 
     private TraceResponse tryReadCache(String key) {

@@ -97,6 +97,11 @@ class OpenApiContractParityTest {
         Map<String, Object> detailProps =
                 (Map<String, Object>) ((Map<String, Object>) schemas.get("AlgorithmDetailResponse")).get("properties");
         assertThat(detailProps).containsKeys("subCategory", "traceSupported", "stable", "javaNote", "displayOrder");
+
+        Map<String, Object> traceRequestProps =
+                (Map<String, Object>) ((Map<String, Object>) schemas.get("TraceRequest")).get("properties");
+        assertThat(traceRequestProps)
+                .containsKeys("arrayInput", "targetValue", "graphInput", "textInput", "patternInput", "valuesInput");
     }
 
     private Set<Endpoint> discoverSpringControllerEndpoints() throws ClassNotFoundException {

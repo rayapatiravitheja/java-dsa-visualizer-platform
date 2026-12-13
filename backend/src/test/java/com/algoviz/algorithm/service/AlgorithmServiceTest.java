@@ -31,14 +31,20 @@ import com.algoviz.algorithm.trace.SelectionSortTraceGenerator;
 import com.algoviz.algorithm.trace.StackDsTraceGenerator;
 import com.algoviz.algorithm.trace.TraceGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 class AlgorithmServiceTest {
 
@@ -154,5 +160,133 @@ class AlgorithmServiceTest {
                 .orElseThrow();
         assertThat(bst.getSubCategory()).isEqualTo("6.2 Binary Search Tree (BST)");
         assertThat(bst.getDisplayOrder()).isEqualTo(14);
+    }
+
+    @Test
+    void traceRequestThreeArgConstructorAndJacksonCompatibilityWork() throws Exception {
+        AlgorithmModuleService.TraceRequest legacy =
+                new AlgorithmModuleService.TraceRequest(List.of(4, 2, 7), 7, Map.of("directed", false));
+        assertThat(legacy.arrayInput()).containsExactly(4, 2, 7);
+        assertThat(legacy.targetValue()).isEqualTo(7);
+        assertThat(legacy.graphInput()).containsEntry("directed", false);
+        assertThat(legacy.textInput()).isNull();
+        assertThat(legacy.patternInput()).isNull();
+        assertThat(legacy.valuesInput()).isNull();
+
+        ObjectMapper mapper = new ObjectMapper();
+        AlgorithmModuleService.TraceRequest fromLegacyJson = mapper.readValue(
+                "{\"arrayInput\":[1,3,5],\"targetValue\":3,\"graphInput\":null}",
+                AlgorithmModuleService.TraceRequest.class);
+        assertThat(fromLegacyJson.arrayInput()).containsExactly(1, 3, 5);
+        assertThat(fromLegacyJson.textInput()).isNull();
+        assertThat(fromLegacyJson.patternInput()).isNull();
+        assertThat(fromLegacyJson.valuesInput()).isNull();
+
+        AlgorithmModuleService.TraceRequest fromExtendedJson = mapper.readValue(
+                """
+                {
+                  "arrayInput": [1, 3, 4],
+                  "targetValue": 7,
+                  "graphInput": null,
+                  "textInput": "ababc",
+                  "patternInput": "abc",
+                  "valuesInput": [10, 20, 30]
+                }
+                """,
+                AlgorithmModuleService.TraceRequest.class);
+        assertThat(fromExtendedJson.textInput()).isEqualTo("ababc");
+        assertThat(fromExtendedJson.patternInput()).isEqualTo("abc");
+        assertThat(fromExtendedJson.valuesInput()).containsExactly(10, 20, 30);
+    }
+
+    @Test
+    void buildTraceCacheKeyDistinguishesTextPatternValuesAndCanonicalizesGraph() {
+        AlgorithmModuleService.TraceRequest base = new AlgorithmModuleService.TraceRequest(
+                List.of(1, 2, 3), 5, null, "ababc", "aba", List.of(10, 20, 30));
+        AlgorithmModuleService.TraceRequest diffText = new AlgorithmModuleService.TraceRequest(
+                List.of(1, 2, 3), 5, null, "ababd", "aba", List.of(10, 20, 30));
+        AlgorithmModuleService.TraceRequest diffPattern = new AlgorithmModuleService.TraceRequest(
+                List.of(1, 2, 3), 5, null, "ababc", "abb", List.of(10, 20, 30));
+        AlgorithmModuleService.TraceRequest diffValues = new AlgorithmModuleService.TraceRequest(
+                List.of(1, 2, 3), 5, null, "ababc", "aba", List.of(10, 20, 31));
+        AlgorithmModuleService.TraceRequest swappedTextPattern = new AlgorithmModuleService.TraceRequest(
+                List.of(1, 2, 3), 5, null, "aba", "ababc", List.of(10, 20, 30));
+
+        String baseKey = service.buildTraceCacheKey("kmp-pattern-matching", base);
+        assertThat(baseKey).startsWith("viz:trace:kmp-pattern-matching:");
+        assertThat(baseKey).isNotEqualTo(service.buildTraceCacheKey("kmp-pattern-matching", diffText));
+        assertThat(baseKey).isNotEqualTo(service.buildTraceCacheKey("kmp-pattern-matching", diffPattern));
+        assertThat(baseKey).isNotEqualTo(service.buildTraceCacheKey("kmp-pattern-matching", diffValues));
+        assertThat(baseKey).isNotEqualTo(service.buildTraceCacheKey("kmp-pattern-matching", swappedTextPattern));
+
+        Map<String, Object> graphA = new LinkedHashMap<>();
+        graphA.put("b", 2);
+        graphA.put("a", 1);
+        Map<String, Object> graphB = new LinkedHashMap<>();
+        graphB.put("a", 1);
+        graphB.put("b", 2);
+
+        String keyGraphA = service.buildTraceCacheKey(
+                "bfs", new AlgorithmModuleService.TraceRequest(null, 0, graphA, "txt", "pat", List.of(1)));
+        String keyGraphB = service.buildTraceCacheKey(
+                "bfs", new AlgorithmModuleService.TraceRequest(null, 0, graphB, "txt", "pat", List.of(1)));
+        assertThat(keyGraphA).isEqualTo(keyGraphB);
+
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        StringRedisTemplate spyRedis = mock(StringRedisTemplate.class);
+        when(spyRedis.opsForValue()).thenReturn(valueOps);
+        AlgorithmServiceImpl cachingService = new AlgorithmServiceImpl(
+                repository,
+                List.of(new LinearSearchTraceGenerator()),
+                new DsLabEngine(),
+                new ObjectMapper(),
+                spyRedis);
+
+        cachingService.generateTrace("linear-search", base);
+        cachingService.generateTrace("linear-search", diffValues);
+
+        ArgumentCaptor<String> cacheKeyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(valueOps, org.mockito.Mockito.times(2)).get(cacheKeyCaptor.capture());
+        assertThat(cacheKeyCaptor.getAllValues().get(0)).isNotEqualTo(cacheKeyCaptor.getAllValues().get(1));
+    }
+
+    @Test
+    void traceRequestValidationEnforcesBoundsOnNewFields() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+
+            AlgorithmModuleService.TraceRequest valid = new AlgorithmModuleService.TraceRequest(
+                    List.of(1, 2), 2, null, "a".repeat(64), "b".repeat(32), List.of(0, 9999));
+            assertThat(validator.validate(valid)).isEmpty();
+
+            AlgorithmModuleService.TraceRequest validNulls =
+                    new AlgorithmModuleService.TraceRequest(List.of(1, 2), null, null);
+            assertThat(validator.validate(validNulls)).isEmpty();
+
+            AlgorithmModuleService.TraceRequest textTooLong = new AlgorithmModuleService.TraceRequest(
+                    List.of(1), null, null, "a".repeat(65), null, null);
+            assertThat(validator.validate(textTooLong)).isNotEmpty();
+
+            AlgorithmModuleService.TraceRequest patternTooLong = new AlgorithmModuleService.TraceRequest(
+                    List.of(1), null, null, null, "b".repeat(33), null);
+            assertThat(validator.validate(patternTooLong)).isNotEmpty();
+
+            AlgorithmModuleService.TraceRequest emptyValues = new AlgorithmModuleService.TraceRequest(
+                    List.of(1), null, null, null, null, List.of());
+            assertThat(validator.validate(emptyValues)).isNotEmpty();
+
+            AlgorithmModuleService.TraceRequest tooManyValues = new AlgorithmModuleService.TraceRequest(
+                    List.of(1), null, null, null, null, Collections.nCopies(31, 1));
+            assertThat(validator.validate(tooManyValues)).isNotEmpty();
+
+            AlgorithmModuleService.TraceRequest negativeValue = new AlgorithmModuleService.TraceRequest(
+                    List.of(1), null, null, null, null, List.of(-1));
+            assertThat(validator.validate(negativeValue)).isNotEmpty();
+
+            AlgorithmModuleService.TraceRequest valueAboveMax = new AlgorithmModuleService.TraceRequest(
+                    List.of(1), null, null, null, null, List.of(10000));
+            assertThat(validator.validate(valueAboveMax)).isNotEmpty();
+        }
     }
 }
