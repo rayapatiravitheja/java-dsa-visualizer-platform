@@ -39,7 +39,10 @@ class AlgorithmTraceEngineTest {
             new HeapSortTraceGenerator(),
             new CountingSortTraceGenerator(),
             new RadixSortTraceGenerator(),
-            new ShellSortTraceGenerator());
+            new ShellSortTraceGenerator(),
+            new FibonacciDpTraceGenerator(),
+            new CoinChangeDpTraceGenerator(),
+            new SieveOfEratosthenesTraceGenerator());
 
     @Test
     void everyAlgorithmProducesValidActiveLinesAndEndsWithDone() {
@@ -350,5 +353,92 @@ class AlgorithmTraceEngineTest {
         List<AlgorithmModuleService.TraceStep> prefixSteps = prefixSum.generate(null);
         assertThat(prefixSteps.get(prefixSteps.size() - 1).variables())
                 .containsEntry("prefix", List.of(0, 3, 4, 8, 9, 14, 23));
+    }
+
+    @Test
+    void fibonacciDpComputesSequenceAndValidatesRange() {
+        FibonacciDpTraceGenerator fib = new FibonacciDpTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> steps =
+                fib.generate(new AlgorithmModuleService.TraceRequest(null, 8, null));
+        AlgorithmModuleService.TraceStep last = steps.get(steps.size() - 1);
+        assertThat(last.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        @SuppressWarnings("unchecked")
+        List<Integer> dpSnapshot = (List<Integer>) last.stateSnapshot().get("array");
+        assertThat(dpSnapshot).hasSize(9);
+        assertThat(dpSnapshot.get(8)).isEqualTo(21);
+        assertThat(last.variables()).containsEntry("ans", 21);
+
+        List<AlgorithmModuleService.TraceStep> baseSteps =
+                fib.generate(new AlgorithmModuleService.TraceRequest(null, 1, null));
+        assertThat(baseSteps.get(baseSteps.size() - 1).variables()).containsEntry("ans", 1);
+
+        for (int invalid : List.of(0, 25)) {
+            assertThatThrownBy(() -> fib.generate(new AlgorithmModuleService.TraceRequest(null, invalid, null)))
+                    .isInstanceOf(ApiException.class)
+                    .satisfies(ex -> {
+                        ApiException apiEx = (ApiException) ex;
+                        assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(apiEx.getCode()).isEqualTo("INVALID_INPUT");
+                    });
+        }
+    }
+
+    @Test
+    void coinChangeDpFindsMinCoinsAndHandlesZeroAndUnreachableAmounts() {
+        CoinChangeDpTraceGenerator coinChange = new CoinChangeDpTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> steps =
+                coinChange.generate(new AlgorithmModuleService.TraceRequest(List.of(1, 2, 5), 11, null));
+        AlgorithmModuleService.TraceStep last = steps.get(steps.size() - 1);
+        assertThat(last.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(last.variables()).containsEntry("ans", 3);
+
+        List<AlgorithmModuleService.TraceStep> unreachable =
+                coinChange.generate(new AlgorithmModuleService.TraceRequest(List.of(2), 3, null));
+        AlgorithmModuleService.TraceStep unreachableLast = unreachable.get(unreachable.size() - 1);
+        assertThat(unreachableLast.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(unreachableLast.variables()).containsEntry("ans", -1);
+
+        List<AlgorithmModuleService.TraceStep> zeroAmount =
+                coinChange.generate(new AlgorithmModuleService.TraceRequest(List.of(1, 2, 5), 0, null));
+        AlgorithmModuleService.TraceStep zeroLast = zeroAmount.get(zeroAmount.size() - 1);
+        assertThat(zeroLast.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(zeroLast.variables()).containsEntry("ans", 0);
+
+        assertThatThrownBy(() ->
+                        coinChange.generate(new AlgorithmModuleService.TraceRequest(List.of(0, 2), 4, null)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        for (int invalidAmount : List.of(-1, 31)) {
+            assertThatThrownBy(() -> coinChange.generate(
+                            new AlgorithmModuleService.TraceRequest(List.of(1, 2), invalidAmount, null)))
+                    .isInstanceOf(ApiException.class)
+                    .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+    }
+
+    @Test
+    void sieveOfEratosthenesFindsPrimesUpToNAndValidatesRange() {
+        SieveOfEratosthenesTraceGenerator sieve = new SieveOfEratosthenesTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> steps =
+                sieve.generate(new AlgorithmModuleService.TraceRequest(null, 20, null));
+        AlgorithmModuleService.TraceStep last = steps.get(steps.size() - 1);
+        assertThat(last.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(last.variables()).containsEntry("primes", List.of(2, 3, 5, 7, 11, 13, 17, 19));
+        assertThat(last.stateSnapshot().get("sortedIndices")).isEqualTo(List.of(2, 3, 5, 7, 11, 13, 17, 19));
+
+        List<AlgorithmModuleService.TraceStep> minSteps =
+                sieve.generate(new AlgorithmModuleService.TraceRequest(null, 2, null));
+        assertThat(minSteps.get(minSteps.size() - 1).variables()).containsEntry("primes", List.of(2));
+
+        for (int invalid : List.of(1, 31)) {
+            assertThatThrownBy(() -> sieve.generate(new AlgorithmModuleService.TraceRequest(null, invalid, null)))
+                    .isInstanceOf(ApiException.class)
+                    .satisfies(ex -> {
+                        ApiException apiEx = (ApiException) ex;
+                        assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(apiEx.getCode()).isEqualTo("INVALID_INPUT");
+                    });
+        }
     }
 }

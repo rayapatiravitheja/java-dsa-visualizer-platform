@@ -23,9 +23,11 @@ import com.algoviz.algorithm.trace.BfsTraceGenerator;
 import com.algoviz.algorithm.trace.BinarySearchTraceGenerator;
 import com.algoviz.algorithm.trace.BstTraceGenerator;
 import com.algoviz.algorithm.trace.BubbleSortTraceGenerator;
+import com.algoviz.algorithm.trace.CoinChangeDpTraceGenerator;
 import com.algoviz.algorithm.trace.DfsTraceGenerator;
 import com.algoviz.algorithm.trace.DijkstraTraceGenerator;
 import com.algoviz.algorithm.trace.DsLabEngine;
+import com.algoviz.algorithm.trace.FibonacciDpTraceGenerator;
 import com.algoviz.algorithm.trace.HeapTraceGenerator;
 import com.algoviz.algorithm.trace.InsertionSortTraceGenerator;
 import com.algoviz.algorithm.trace.LinearSearchTraceGenerator;
@@ -34,6 +36,7 @@ import com.algoviz.algorithm.trace.MergeSortTraceGenerator;
 import com.algoviz.algorithm.trace.QueueDsTraceGenerator;
 import com.algoviz.algorithm.trace.QuickSortTraceGenerator;
 import com.algoviz.algorithm.trace.SelectionSortTraceGenerator;
+import com.algoviz.algorithm.trace.SieveOfEratosthenesTraceGenerator;
 import com.algoviz.algorithm.trace.StackDsTraceGenerator;
 import com.algoviz.algorithm.trace.TraceGenerator;
 import com.algoviz.algorithm.web.AlgorithmController;
@@ -83,7 +86,10 @@ class Step17EmpiricalBenchmarkTest {
                 new BfsTraceGenerator(),
                 new DfsTraceGenerator(),
                 new AvlTreeTraceGenerator(),
-                new DijkstraTraceGenerator());
+                new DijkstraTraceGenerator(),
+                new FibonacciDpTraceGenerator(),
+                new CoinChangeDpTraceGenerator(),
+                new SieveOfEratosthenesTraceGenerator());
 
         AlgorithmServiceImpl algorithmService = new AlgorithmServiceImpl(
                 algRepo, generators, new DsLabEngine(), new ObjectMapper(), redisTemplate);
