@@ -28,7 +28,18 @@ class AlgorithmTraceEngineTest {
             new BfsTraceGenerator(),
             new DfsTraceGenerator(),
             new AvlTreeTraceGenerator(),
-            new DijkstraTraceGenerator());
+            new DijkstraTraceGenerator(),
+            new LowerUpperBoundTraceGenerator(),
+            new KadaneTraceGenerator(),
+            new MooresVotingTraceGenerator(),
+            new DutchNationalFlagTraceGenerator(),
+            new TwoPointersTraceGenerator(),
+            new SlidingWindowFixedTraceGenerator(),
+            new PrefixSumTraceGenerator(),
+            new HeapSortTraceGenerator(),
+            new CountingSortTraceGenerator(),
+            new RadixSortTraceGenerator(),
+            new ShellSortTraceGenerator());
 
     @Test
     void everyAlgorithmProducesValidActiveLinesAndEndsWithDone() {
@@ -176,7 +187,11 @@ class AlgorithmTraceEngineTest {
                 new SelectionSortTraceGenerator(),
                 new InsertionSortTraceGenerator(),
                 new MergeSortTraceGenerator(),
-                new QuickSortTraceGenerator());
+                new QuickSortTraceGenerator(),
+                new HeapSortTraceGenerator(),
+                new CountingSortTraceGenerator(),
+                new RadixSortTraceGenerator(),
+                new ShellSortTraceGenerator());
         List<Integer> input = List.of(9, 4, 7, 4, 1, -3, 8);
         List<Integer> expected = List.of(-3, 1, 4, 4, 7, 8, 9);
         for (TraceGenerator gen : sorters) {
@@ -185,6 +200,20 @@ class AlgorithmTraceEngineTest {
             assertThat(steps.get(steps.size() - 1).stateSnapshot().get("array"))
                     .as("Sorted result for %s", gen.slug())
                     .isEqualTo(expected);
+        }
+
+        List<Integer> reverse = List.of(9, 8, 7, 6, 5, 4, 3, 2, 1);
+        List<Integer> reverseExpected = List.of(1, 2, 3, 4, 5, 6, 7, 8, 9);
+        for (TraceGenerator gen : List.of(
+                new HeapSortTraceGenerator(),
+                new CountingSortTraceGenerator(),
+                new RadixSortTraceGenerator(),
+                new ShellSortTraceGenerator())) {
+            List<AlgorithmModuleService.TraceStep> steps =
+                    gen.generate(new AlgorithmModuleService.TraceRequest(reverse, null, null));
+            assertThat(steps.get(steps.size() - 1).stateSnapshot().get("array"))
+                    .as("Reverse sorted result for %s", gen.slug())
+                    .isEqualTo(reverseExpected);
         }
     }
 
@@ -225,5 +254,101 @@ class AlgorithmTraceEngineTest {
                 new InsertionSortTraceGenerator().generate(new AlgorithmModuleService.TraceRequest(input, null, null));
         assertThat(insertionSteps.get(0).stateSnapshot().get("sortedIndices"))
                 .isEqualTo(List.of(0));
+
+        for (TraceGenerator gen : List.of(
+                new HeapSortTraceGenerator(),
+                new CountingSortTraceGenerator(),
+                new RadixSortTraceGenerator(),
+                new ShellSortTraceGenerator())) {
+            List<AlgorithmModuleService.TraceStep> steps =
+                    gen.generate(new AlgorithmModuleService.TraceRequest(input, null, null));
+            assertThat(steps.get(0).stateSnapshot().get("sortedIndices"))
+                    .as("Initial sortedIndices for %s should not be mutated by later passes", gen.slug())
+                    .isEqualTo(List.of());
+        }
+    }
+
+    @Test
+    void newSortingEdgeCasesHandleNegativeOffsetsAndRangeGuards() {
+        CountingSortTraceGenerator counting = new CountingSortTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> negSteps =
+                counting.generate(new AlgorithmModuleService.TraceRequest(List.of(-5, 3, -1, 0), null, null));
+        assertThat(negSteps.get(negSteps.size() - 1).stateSnapshot().get("array"))
+                .isEqualTo(List.of(-5, -1, 0, 3));
+
+        assertThatThrownBy(() -> counting.generate(
+                        new AlgorithmModuleService.TraceRequest(List.of(0, 1001), null, null)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(apiEx.getCode()).isEqualTo("INVALID_INPUT");
+                });
+
+        RadixSortTraceGenerator radix = new RadixSortTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> radixNegSteps = radix.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(-170, 45, -75, 0, 802, -2), null, null));
+        assertThat(radixNegSteps.get(radixNegSteps.size() - 1).stateSnapshot().get("array"))
+                .isEqualTo(List.of(-170, -75, -2, 0, 45, 802));
+    }
+
+    @Test
+    void newArrayTechniqueGeneratorsComputeExpectedResultsAndValidateInputs() {
+        LowerUpperBoundTraceGenerator bounds = new LowerUpperBoundTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> boundSteps = bounds.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 2, 2, 4, 7), 2, null));
+        Map<String, Object> boundVars = boundSteps.get(boundSteps.size() - 1).variables();
+        assertThat(boundVars).containsEntry("lowerBound", 1).containsEntry("upperBound", 4);
+
+        KadaneTraceGenerator kadane = new KadaneTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> kadaneSteps = kadane.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(-2, 1, -3, 4, -1, 2, 1, -5, 4), null, null));
+        assertThat(kadaneSteps.get(kadaneSteps.size() - 1).variables()).containsEntry("bestSum", 6);
+
+        MooresVotingTraceGenerator moores = new MooresVotingTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> mooresFound = moores.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(2, 2, 1, 1, 1, 2, 2), null, null));
+        assertThat(mooresFound.get(mooresFound.size() - 1).variables()).containsEntry("majorityElement", 2);
+
+        List<AlgorithmModuleService.TraceStep> mooresMissing = moores.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 3, 4), null, null));
+        assertThat(mooresMissing.get(mooresMissing.size() - 1).variables()).containsEntry("majorityElement", -1);
+
+        DutchNationalFlagTraceGenerator dnf = new DutchNationalFlagTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> dnfSteps =
+                dnf.generate(new AlgorithmModuleService.TraceRequest(List.of(2, 0, 2, 1, 1, 0), null, null));
+        assertThat(dnfSteps.get(dnfSteps.size() - 1).stateSnapshot().get("array"))
+                .isEqualTo(List.of(0, 0, 1, 1, 2, 2));
+        assertThatThrownBy(() -> dnf.generate(new AlgorithmModuleService.TraceRequest(List.of(0, 3, 1), null, null)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(apiEx.getCode()).isEqualTo("INVALID_INPUT");
+                });
+
+        TwoPointersTraceGenerator twoPointers = new TwoPointersTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> twoPtrFound = twoPointers.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 4, 6, 8, 9, 14), 13, null));
+        assertThat(twoPtrFound).anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.FOUND);
+        assertThat(twoPtrFound.get(twoPtrFound.size() - 1).variables())
+                .containsEntry("left", 2)
+                .containsEntry("right", 5);
+
+        SlidingWindowFixedTraceGenerator sliding = new SlidingWindowFixedTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> slidingSteps = sliding.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(2, 1, 5, 1, 3, 2), 3, null));
+        assertThat(slidingSteps.get(slidingSteps.size() - 1).variables()).containsEntry("maxSum", 9);
+        assertThatThrownBy(() -> sliding.generate(new AlgorithmModuleService.TraceRequest(List.of(1, 2), 0, null)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> sliding.generate(new AlgorithmModuleService.TraceRequest(List.of(1, 2), 3, null)))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+
+        PrefixSumTraceGenerator prefixSum = new PrefixSumTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> prefixSteps = prefixSum.generate(null);
+        assertThat(prefixSteps.get(prefixSteps.size() - 1).variables())
+                .containsEntry("prefix", List.of(0, 3, 4, 8, 9, 14, 23));
     }
 }

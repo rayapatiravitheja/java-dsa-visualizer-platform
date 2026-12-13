@@ -30,8 +30,15 @@ public final class TraceInputSupport {
     }
 
     public static List<Integer> allIndices(int n) {
-        List<Integer> indices = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
+        return indexRange(0, n - 1);
+    }
+
+    public static List<Integer> indexRange(int startInclusive, int endInclusive) {
+        if (endInclusive < startInclusive) {
+            return List.of();
+        }
+        List<Integer> indices = new ArrayList<>(endInclusive - startInclusive + 1);
+        for (int i = startInclusive; i <= endInclusive; i++) {
             indices.add(i);
         }
         return indices;
