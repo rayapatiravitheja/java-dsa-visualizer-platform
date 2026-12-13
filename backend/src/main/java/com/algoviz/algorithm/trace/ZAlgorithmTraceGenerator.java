@@ -22,7 +22,7 @@ public class ZAlgorithmTraceGenerator implements TraceGenerator {
                     return matches;
                 }
                 String combined = pattern + "$" + text;
-                int[] z = computeZArray(combined);
+                int[] z = computeZArray(combined, m);
                 for (int i = m + 1; i < z.length; i++) {
                     if (z[i] == m) {
                         matches.add(i - m - 1);
@@ -31,7 +31,7 @@ public class ZAlgorithmTraceGenerator implements TraceGenerator {
                 return matches;
             }
 
-            private static int[] computeZArray(String s) {
+            private static int[] computeZArray(String s, int m) {
                 int n = s.length();
                 int[] z = new int[n];
                 int left = 0, right = 0;
@@ -39,7 +39,7 @@ public class ZAlgorithmTraceGenerator implements TraceGenerator {
                     if (i <= right) {
                         z[i] = Math.min(right - i + 1, z[i - left]);
                     }
-                    while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) {
+                    while (i + z[i] < n && z[i] < m && s.charAt(z[i]) == s.charAt(i + z[i])) {
                         z[i]++;
                     }
                     if (i + z[i] - 1 > right) {
@@ -172,7 +172,7 @@ public class ZAlgorithmTraceGenerator implements TraceGenerator {
                                 + "] to initialize z[" + i + "] = " + z[i]);
             }
 
-            while (i + z[i] < total) {
+            while (i + z[i] < total && z[i] < m) {
                 builder.incrementComparisons();
                 char leftChar = combined.charAt(z[i]);
                 char rightChar = combined.charAt(i + z[i]);

@@ -167,28 +167,22 @@ public class RabinKarpTraceGenerator implements TraceGenerator {
                     "Offset " + i + ": compare hashWindow=" + winHash + " vs hashPattern=" + patHash);
 
             if (hashMatch) {
-                boolean exactMatch = true;
-                for (int j = 0; j < m; j++) {
-                    builder.incrementComparisons();
-                    boolean charMatch = text.charAt(i + j) == pattern.charAt(j);
-                    builder.addStep(
-                            AlgorithmModuleService.TraceOperationType.COMPARE,
-                            20,
-                            StringTraceSupport.stringSnapshot(text, pattern, i + j, j, i, matches),
-                            Map.of(
-                                    "i", i,
-                                    "j", j,
-                                    "hashPattern", patHash,
-                                    "hashWindow", winHash,
-                                    "textChar", String.valueOf(text.charAt(i + j)),
-                                    "patternChar", String.valueOf(pattern.charAt(j))),
-                            "Hash match at offset " + i + "; verify text[" + (i + j) + "]='"
-                                    + text.charAt(i + j) + "' vs pattern[" + j + "]='" + pattern.charAt(j) + "'");
-                    if (!charMatch) {
-                        exactMatch = false;
-                        break;
-                    }
-                }
+                builder.incrementComparisons();
+                boolean exactMatch = text.regionMatches(i, pattern, 0, m);
+                builder.addStep(
+                        AlgorithmModuleService.TraceOperationType.COMPARE,
+                        20,
+                        StringTraceSupport.stringSnapshot(text, pattern, i, 0, i, matches),
+                        Map.of(
+                                "i", i,
+                                "hashPattern", patHash,
+                                "hashWindow", winHash,
+                                "exactMatch", exactMatch),
+                        exactMatch
+                                ? "Hash match at offset " + i + ": verified text[" + i + ".." + (i + m - 1)
+                                        + "] matches pattern"
+                                : "Spurious hash hit at offset " + i + ": text[" + i + ".." + (i + m - 1)
+                                        + "] does not match pattern");
                 if (exactMatch) {
                     matches.add(i);
                     builder.addStep(

@@ -536,6 +536,51 @@ class AlgorithmTraceEngineTest {
         assertThat(zSteps).anySatisfy(step -> assertThat(step.variables()).containsKeys("L", "R"));
     }
 
+    @Test
+    void rabinKarpWorstCaseMaxLengthStaysBelowStepLimitAndHandlesSpuriousHashCollision() {
+        RabinKarpTraceGenerator rabinKarp = new RabinKarpTraceGenerator();
+        int maxLine = rabinKarp.referenceJavaCode().split("\n", -1).length;
+
+        // Worst-case max-length input: 64 'a's with 32 'a's matches at all 33 offsets [0..32]
+        List<Integer> expectedWorstCaseMatches = java.util.stream.IntStream.rangeClosed(0, 32).boxed().toList();
+        List<AlgorithmModuleService.TraceStep> worstCaseSteps = rabinKarp.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "a".repeat(64), "a".repeat(32), null));
+        assertThat(worstCaseSteps.size()).isLessThan(TraceBuilder.MAX_STEPS);
+        assertValidStringTrace(rabinKarp, worstCaseSteps, maxLine, expectedWorstCaseMatches, true);
+
+        // Spurious hash hit: "waaaaq" and "adwzla" share polynomial hash 128386125 mod 1_000_000_007 (base 256)
+        List<AlgorithmModuleService.TraceStep> collisionOnlySteps = rabinKarp.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "waaaaq", "adwzla", null));
+        assertValidStringTrace(rabinKarp, collisionOnlySteps, maxLine, List.of(), false);
+        assertThat(collisionOnlySteps).anySatisfy(step -> assertThat(step.variables())
+                .containsEntry("hashPattern", 128386125L)
+                .containsEntry("hashWindow", 128386125L)
+                .containsEntry("exactMatch", false));
+
+        List<AlgorithmModuleService.TraceStep> spuriousThenMatchSteps = rabinKarp.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "waaaaqadwzla", "adwzla", null));
+        assertValidStringTrace(rabinKarp, spuriousThenMatchSteps, maxLine, List.of(6), true);
+        assertThat(spuriousThenMatchSteps).anySatisfy(step -> assertThat(step.variables())
+                .containsEntry("i", 0)
+                .containsEntry("hashPattern", 128386125L)
+                .containsEntry("hashWindow", 128386125L)
+                .containsEntry("exactMatch", false));
+    }
+
+    @Test
+    void zAlgorithmHandlesDollarDelimiterCharactersInTextAndPattern() {
+        ZAlgorithmTraceGenerator zAlgo = new ZAlgorithmTraceGenerator();
+        int maxLine = zAlgo.referenceJavaCode().split("\n", -1).length;
+
+        List<AlgorithmModuleService.TraceStep> textHasDollar = zAlgo.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "a$a", "a", null));
+        assertValidStringTrace(zAlgo, textHasDollar, maxLine, List.of(0, 2), true);
+
+        List<AlgorithmModuleService.TraceStep> bothHaveDollar = zAlgo.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "a$a$a", "a$a", null));
+        assertValidStringTrace(zAlgo, bothHaveDollar, maxLine, List.of(0, 2), true);
+    }
+
     @SuppressWarnings("unchecked")
     private void assertValidStringTrace(
             TraceGenerator gen,
