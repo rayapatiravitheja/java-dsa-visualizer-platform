@@ -24,21 +24,41 @@ import com.algoviz.algorithm.trace.BinarySearchTraceGenerator;
 import com.algoviz.algorithm.trace.BstTraceGenerator;
 import com.algoviz.algorithm.trace.BubbleSortTraceGenerator;
 import com.algoviz.algorithm.trace.CoinChangeDpTraceGenerator;
+import com.algoviz.algorithm.trace.CountingSortTraceGenerator;
 import com.algoviz.algorithm.trace.DfsTraceGenerator;
 import com.algoviz.algorithm.trace.DijkstraTraceGenerator;
 import com.algoviz.algorithm.trace.DsLabEngine;
+import com.algoviz.algorithm.trace.DutchNationalFlagTraceGenerator;
+import com.algoviz.algorithm.trace.EditDistanceTraceGenerator;
 import com.algoviz.algorithm.trace.FibonacciDpTraceGenerator;
+import com.algoviz.algorithm.trace.HeapSortTraceGenerator;
 import com.algoviz.algorithm.trace.HeapTraceGenerator;
 import com.algoviz.algorithm.trace.InsertionSortTraceGenerator;
+import com.algoviz.algorithm.trace.KadaneTraceGenerator;
+import com.algoviz.algorithm.trace.KmpTraceGenerator;
 import com.algoviz.algorithm.trace.LinearSearchTraceGenerator;
 import com.algoviz.algorithm.trace.LinkedListDsTraceGenerator;
+import com.algoviz.algorithm.trace.LongestCommonSubsequenceTraceGenerator;
+import com.algoviz.algorithm.trace.LowerUpperBoundTraceGenerator;
 import com.algoviz.algorithm.trace.MergeSortTraceGenerator;
+import com.algoviz.algorithm.trace.MooresVotingTraceGenerator;
+import com.algoviz.algorithm.trace.NQueensTraceGenerator;
+import com.algoviz.algorithm.trace.PermutationsTraceGenerator;
+import com.algoviz.algorithm.trace.PrefixSumTraceGenerator;
 import com.algoviz.algorithm.trace.QueueDsTraceGenerator;
 import com.algoviz.algorithm.trace.QuickSortTraceGenerator;
+import com.algoviz.algorithm.trace.RabinKarpTraceGenerator;
+import com.algoviz.algorithm.trace.RadixSortTraceGenerator;
 import com.algoviz.algorithm.trace.SelectionSortTraceGenerator;
+import com.algoviz.algorithm.trace.ShellSortTraceGenerator;
 import com.algoviz.algorithm.trace.SieveOfEratosthenesTraceGenerator;
+import com.algoviz.algorithm.trace.SlidingWindowFixedTraceGenerator;
 import com.algoviz.algorithm.trace.StackDsTraceGenerator;
+import com.algoviz.algorithm.trace.SubsetsTraceGenerator;
 import com.algoviz.algorithm.trace.TraceGenerator;
+import com.algoviz.algorithm.trace.TwoPointersTraceGenerator;
+import com.algoviz.algorithm.trace.ZAlgorithmTraceGenerator;
+import com.algoviz.algorithm.trace.ZeroOneKnapsackTraceGenerator;
 import com.algoviz.algorithm.web.AlgorithmController;
 import com.algoviz.core.security.AuthPrincipal;
 import com.algoviz.core.security.JwtAuthenticationFilter;
@@ -87,12 +107,41 @@ class Step17EmpiricalBenchmarkTest {
                 new DfsTraceGenerator(),
                 new AvlTreeTraceGenerator(),
                 new DijkstraTraceGenerator(),
+                new LowerUpperBoundTraceGenerator(),
+                new KadaneTraceGenerator(),
+                new MooresVotingTraceGenerator(),
+                new DutchNationalFlagTraceGenerator(),
+                new TwoPointersTraceGenerator(),
+                new SlidingWindowFixedTraceGenerator(),
+                new PrefixSumTraceGenerator(),
+                new HeapSortTraceGenerator(),
+                new CountingSortTraceGenerator(),
+                new RadixSortTraceGenerator(),
+                new ShellSortTraceGenerator(),
                 new FibonacciDpTraceGenerator(),
                 new CoinChangeDpTraceGenerator(),
-                new SieveOfEratosthenesTraceGenerator());
+                new SieveOfEratosthenesTraceGenerator(),
+                new KmpTraceGenerator(),
+                new RabinKarpTraceGenerator(),
+                new ZAlgorithmTraceGenerator(),
+                new ZeroOneKnapsackTraceGenerator(),
+                new LongestCommonSubsequenceTraceGenerator(),
+                new EditDistanceTraceGenerator(),
+                new NQueensTraceGenerator(),
+                new SubsetsTraceGenerator(),
+                new PermutationsTraceGenerator());
+        assertThat(generators).hasSize(39);
 
         AlgorithmServiceImpl algorithmService = new AlgorithmServiceImpl(
                 algRepo, generators, new DsLabEngine(), new ObjectMapper(), redisTemplate);
+
+        for (TraceGenerator gen : generators) {
+            var defaultTrace = algorithmService.generateTrace(
+                    gen.slug(), new AlgorithmModuleService.TraceRequest(null, null, null));
+            assertThat(defaultTrace.totalSteps()).isBetween(1, 1000);
+            var maxTrace = algorithmService.generateTrace(gen.slug(), maxRequestFor(gen));
+            assertThat(maxTrace.totalSteps()).isBetween(1, 1000);
+        }
 
         AiModuleService aiService = mock(AiModuleService.class);
         when(aiService.askTutor(any(), any()))
@@ -180,15 +229,13 @@ class Step17EmpiricalBenchmarkTest {
                 });
 
         BenchmarkResult engineResult = runConcurrent(
-                "IN_JVM_GENERATORS_MAX_BOUND",
+                "IN_JVM_GENERATORS_39_MAX_BOUND",
                 CONCURRENT_USERS,
                 5,
                 () -> {
                     long t0 = System.nanoTime();
                     for (TraceGenerator gen : generators) {
-                        var trace = algorithmService.generateTrace(
-                                gen.slug(),
-                                new AlgorithmModuleService.TraceRequest(null, null, null));
+                        var trace = algorithmService.generateTrace(gen.slug(), maxRequestFor(gen));
                         assertThat(trace.totalSteps()).isPositive();
                     }
                     return System.nanoTime() - t0;
@@ -208,6 +255,26 @@ class Step17EmpiricalBenchmarkTest {
         assertThat(aiCacheResult.errors()).isZero();
         assertThat(aiCacheResult.p95Ms()).isLessThan(200.0);
         assertThat(engineResult.errors()).isZero();
+    }
+
+    private static AlgorithmModuleService.TraceRequest maxRequestFor(TraceGenerator gen) {
+        return switch (gen.slug()) {
+            case "zero-one-knapsack" -> new AlgorithmModuleService.TraceRequest(
+                    List.of(1, 2, 3, 4, 5, 6, 7, 8), 15, null, null, null, List.of(2, 4, 6, 8, 10, 12, 14, 16));
+            case "longest-common-subsequence" -> new AlgorithmModuleService.TraceRequest(
+                    null, null, null, "ABCDEFGHIJKL", "ACEGIKBDFHJL", null);
+            case "edit-distance" -> new AlgorithmModuleService.TraceRequest(
+                    null, null, null, "ABCDEFGHIJKL", "ZYXWVUTSRQPO", null);
+            case "n-queens" -> new AlgorithmModuleService.TraceRequest(null, 6, null);
+            case "subsets-power-set", "permutations" -> new AlgorithmModuleService.TraceRequest(
+                    List.of(1, 2, 3, 4), null, null);
+            case "kmp-pattern-matching", "rabin-karp", "z-algorithm" -> new AlgorithmModuleService.TraceRequest(
+                    null, null, null, "a".repeat(64), "a".repeat(32), null);
+            case "fibonacci-dp" -> new AlgorithmModuleService.TraceRequest(null, 20, null);
+            case "coin-change-dp" -> new AlgorithmModuleService.TraceRequest(List.of(1, 2, 5), 30, null);
+            case "sieve-of-eratosthenes" -> new AlgorithmModuleService.TraceRequest(null, 30, null);
+            default -> new AlgorithmModuleService.TraceRequest(null, null, null);
+        };
     }
 
     private BenchmarkResult runConcurrent(

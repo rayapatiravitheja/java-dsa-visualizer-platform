@@ -2414,10 +2414,24 @@
     "priorityTier": "P0",
     "description": "Maximizes total value within capacity W when each item can be chosen at most once.",
     "timeComplexity": "O(n * W)",
-    "spaceComplexity": "O(W)",
-    "referenceJavaCode": "public static int knapsack01(int[] weights, int[] values, int capacity) {\n    int[] dp = new int[capacity + 1];\n    for (int i = 0; i < weights.length; i++) {\n        for (int w = capacity; w >= weights[i]; w--) {\n            dp[w] = Math.max(dp[w], dp[w - weights[i]] + values[i]);\n        }\n    }\n    return dp[capacity];\n}",
-    "defaultInput": {},
-    "maxInputSize": 30,
+    "spaceComplexity": "O(n * W)",
+    "referenceJavaCode": "public static int knapsack01(int[] weights, int[] values, int capacity) {\n    int n = weights.length;\n    int[][] dp = new int[n + 1][capacity + 1];\n    for (int i = 1; i <= n; i++) {\n        for (int w = 0; w <= capacity; w++) {\n            dp[i][w] = dp[i - 1][w];\n            if (weights[i - 1] <= w) {\n                dp[i][w] = Math.max(dp[i][w], dp[i - 1][w - weights[i - 1]] + values[i - 1]);\n            }\n        }\n    }\n    return dp[n][capacity];\n}",
+    "defaultInput": {
+      "arrayInput": [
+        1,
+        3,
+        4,
+        5
+      ],
+      "valuesInput": [
+        1,
+        4,
+        5,
+        7
+      ],
+      "targetValue": 7
+    },
+    "maxInputSize": 8,
     "isDsLab": false,
     "stable": null,
     "javaNote": null,
@@ -2501,8 +2515,11 @@
     "timeComplexity": "O(m * n)",
     "spaceComplexity": "O(m * n)",
     "referenceJavaCode": "public static int lcs(String a, String b) {\n    int m = a.length(), n = b.length();\n    int[][] dp = new int[m + 1][n + 1];\n    for (int i = 1; i <= m; i++) {\n        for (int j = 1; j <= n; j++) {\n            if (a.charAt(i - 1) == b.charAt(j - 1)) {\n                dp[i][j] = 1 + dp[i - 1][j - 1];\n            } else {\n                dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);\n            }\n        }\n    }\n    return dp[m][n];\n}",
-    "defaultInput": {},
-    "maxInputSize": 30,
+    "defaultInput": {
+      "textInput": "ABCBDAB",
+      "patternInput": "BDCABA"
+    },
+    "maxInputSize": 12,
     "isDsLab": false,
     "stable": null,
     "javaNote": null,
@@ -2535,8 +2552,11 @@
     "timeComplexity": "O(m * n)",
     "spaceComplexity": "O(m * n)",
     "referenceJavaCode": "public static int editDistance(String a, String b) {\n    int m = a.length(), n = b.length();\n    int[][] dp = new int[m + 1][n + 1];\n    for (int i = 0; i <= m; i++) {\n        dp[i][0] = i;\n    }\n    for (int j = 0; j <= n; j++) {\n        dp[0][j] = j;\n    }\n    for (int i = 1; i <= m; i++) {\n        for (int j = 1; j <= n; j++) {\n            if (a.charAt(i - 1) == b.charAt(j - 1)) {\n                dp[i][j] = dp[i - 1][j - 1];\n            } else {\n                dp[i][j] = 1 + Math.min(dp[i - 1][j - 1], Math.min(dp[i - 1][j], dp[i][j - 1]));\n            }\n        }\n    }\n    return dp[m][n];\n}",
-    "defaultInput": {},
-    "maxInputSize": 30,
+    "defaultInput": {
+      "textInput": "HORSE",
+      "patternInput": "ROS"
+    },
+    "maxInputSize": 12,
     "isDsLab": false,
     "stable": null,
     "javaNote": null,
@@ -2960,8 +2980,10 @@
     "timeComplexity": "O(N!)",
     "spaceComplexity": "O(N^2)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.Arrays;\nimport java.util.List;\n\npublic static List<List<String>> solveNQueens(int n) {\n    List<List<String>> solutions = new ArrayList<>();\n    char[][] board = new char[n][n];\n    for (char[] row : board) {\n        Arrays.fill(row, '.');\n    }\n    placeQueens(0, board, new boolean[n], new boolean[2 * n], new boolean[2 * n], solutions);\n    return solutions;\n}\n\nprivate static void placeQueens(\n        int row,\n        char[][] board,\n        boolean[] cols,\n        boolean[] diag1,\n        boolean[] diag2,\n        List<List<String>> solutions) {\n    int n = board.length;\n    if (row == n) {\n        List<String> res = new ArrayList<>(n);\n        for (char[] r : board) {\n            res.add(new String(r));\n        }\n        solutions.add(res);\n        return;\n    }\n    for (int col = 0; col < n; col++) {\n        int d1 = row - col + n, d2 = row + col;\n        if (cols[col] || diag1[d1] || diag2[d2]) {\n            continue;\n        }\n        board[row][col] = 'Q';\n        cols[col] = diag1[d1] = diag2[d2] = true;\n        placeQueens(row + 1, board, cols, diag1, diag2, solutions);\n        board[row][col] = '.';\n        cols[col] = diag1[d1] = diag2[d2] = false;\n    }\n}",
-    "defaultInput": {},
-    "maxInputSize": 30,
+    "defaultInput": {
+      "targetValue": 4
+    },
+    "maxInputSize": 6,
     "isDsLab": false,
     "stable": null,
     "javaNote": null,
@@ -3011,8 +3033,14 @@
     "timeComplexity": "O(n * n!)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<List<Integer>> permute(int[] nums) {\n    List<List<Integer>> res = new ArrayList<>();\n    backtrackPermute(nums, new boolean[nums.length], new ArrayList<>(), res);\n    return res;\n}\n\nprivate static void backtrackPermute(\n        int[] nums, boolean[] used, List<Integer> curr, List<List<Integer>> res) {\n    if (curr.size() == nums.length) {\n        res.add(new ArrayList<>(curr));\n        return;\n    }\n    for (int i = 0; i < nums.length; i++) {\n        if (used[i]) {\n            continue;\n        }\n        used[i] = true;\n        curr.add(nums[i]);\n        backtrackPermute(nums, used, curr, res);\n        curr.remove(curr.size() - 1);\n        used[i] = false;\n    }\n}",
-    "defaultInput": {},
-    "maxInputSize": 30,
+    "defaultInput": {
+      "arrayInput": [
+        1,
+        2,
+        3
+      ]
+    },
+    "maxInputSize": 4,
     "isDsLab": false,
     "stable": null,
     "javaNote": null,
@@ -3044,9 +3072,15 @@
     "description": "Enumerates all 2^n subsets of an array using include/exclude backtracking decisions.",
     "timeComplexity": "O(n * 2^n)",
     "spaceComplexity": "O(n)",
-    "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<List<Integer>> subsets(int[] nums) {\n    List<List<Integer>> res = new ArrayList<>();\n    buildSubsets(0, nums, new ArrayList<>(), res);\n    return res;\n}\n\nprivate static void buildSubsets(int idx, int[] nums, List<Integer> curr, List<List<Integer>> res) {\n    res.add(new ArrayList<>(curr));\n    for (int i = idx; i < nums.length; i++) {\n        curr.add(nums[i]);\n        buildSubsets(i + 1, nums, curr, res);\n        curr.remove(curr.size() - 1);\n    }\n}",
-    "defaultInput": {},
-    "maxInputSize": 30,
+    "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<List<Integer>> subsets(int[] nums) {\n    List<List<Integer>> res = new ArrayList<>();\n    buildSubsets(0, nums, new ArrayList<>(), res);\n    return res;\n}\n\nprivate static void buildSubsets(int idx, int[] nums, List<Integer> curr, List<List<Integer>> res) {\n    if (idx == nums.length) {\n        res.add(new ArrayList<>(curr));\n        return;\n    }\n    curr.add(nums[idx]);\n    buildSubsets(idx + 1, nums, curr, res);\n    curr.remove(curr.size() - 1);\n    buildSubsets(idx + 1, nums, curr, res);\n}",
+    "defaultInput": {
+      "arrayInput": [
+        1,
+        2,
+        3
+      ]
+    },
+    "maxInputSize": 4,
     "isDsLab": false,
     "stable": null,
     "javaNote": null,

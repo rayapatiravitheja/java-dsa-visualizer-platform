@@ -3,6 +3,7 @@ package com.algoviz.algorithm.trace;
 import com.algoviz.algorithm.api.AlgorithmModuleService;
 import com.algoviz.core.exception.ApiException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,11 +43,14 @@ public class TraceBuilder {
                     "Invalid activeLine " + activeLine + " outside [1, " + maxLine + "]");
         }
         int idx = steps.size();
+        Map<String, Object> immutableSnapshot = stateSnapshot == null || stateSnapshot.isEmpty()
+                ? Map.of()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(stateSnapshot));
         steps.add(new AlgorithmModuleService.TraceStep(
                 idx,
                 operationType,
                 activeLine,
-                Map.copyOf(stateSnapshot),
+                immutableSnapshot,
                 variables != null ? Map.copyOf(variables) : Map.of(),
                 explanation,
                 new AlgorithmModuleService.TraceMetrics(comparisons, swaps, idx + 1)));

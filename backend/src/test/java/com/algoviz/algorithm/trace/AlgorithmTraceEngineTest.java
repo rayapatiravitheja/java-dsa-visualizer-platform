@@ -45,7 +45,13 @@ class AlgorithmTraceEngineTest {
             new SieveOfEratosthenesTraceGenerator(),
             new KmpTraceGenerator(),
             new RabinKarpTraceGenerator(),
-            new ZAlgorithmTraceGenerator());
+            new ZAlgorithmTraceGenerator(),
+            new ZeroOneKnapsackTraceGenerator(),
+            new LongestCommonSubsequenceTraceGenerator(),
+            new EditDistanceTraceGenerator(),
+            new NQueensTraceGenerator(),
+            new SubsetsTraceGenerator(),
+            new PermutationsTraceGenerator());
 
     @Test
     void everyAlgorithmProducesValidActiveLinesAndEndsWithDone() {
@@ -620,5 +626,277 @@ class AlgorithmTraceEngineTest {
         assertThat(last.stateSnapshot().get("patternIndex")).isEqualTo(-1);
         assertThat(last.stateSnapshot().get("matchedIndices")).isEqualTo(expectedMatches);
         assertThat(last.variables()).containsEntry("matchCount", expectedMatches.size());
+    }
+
+    @Test
+    void twoDimensionalDpGeneratorsProduceImmutableGridsHandleEdgeCasesAndRespectMaxBounds() {
+        assertThat(allGenerators).hasSize(39);
+
+        // 0/1 Knapsack: default + capacity=0 + max bound (8 x 15) + validation
+        ZeroOneKnapsackTraceGenerator knapsack = new ZeroOneKnapsackTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> ksDefault = knapsack.generate(null);
+        assertValidDpGridTrace(knapsack, ksDefault, 5, 8);
+        AlgorithmModuleService.TraceStep ksLast = ksDefault.get(ksDefault.size() - 1);
+        assertThat(ksLast.variables()).containsEntry("maxProfit", 9);
+        assertThat(ksLast.variables()).containsEntry("selectedItems", List.of(2, 3));
+
+        List<AlgorithmModuleService.TraceStep> ksZeroCap = knapsack.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(2, 3), 0, null, null, null, List.of(5, 6)));
+        assertValidDpGridTrace(knapsack, ksZeroCap, 3, 1);
+        assertThat(ksZeroCap.get(ksZeroCap.size() - 1).variables())
+                .containsEntry("maxProfit", 0)
+                .containsEntry("selectedItems", List.of());
+
+        List<AlgorithmModuleService.TraceStep> ksMax = knapsack.generate(new AlgorithmModuleService.TraceRequest(
+                List.of(1, 2, 3, 4, 5, 6, 7, 8), 15, null, null, null, List.of(2, 4, 6, 8, 10, 12, 14, 16)));
+        assertValidDpGridTrace(knapsack, ksMax, 9, 16);
+
+        for (AlgorithmModuleService.TraceRequest invalidReq : List.of(
+                new AlgorithmModuleService.TraceRequest(List.of(), 7, null, null, null, null),
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9), 7, null, null, null, null),
+                new AlgorithmModuleService.TraceRequest(List.of(0, 2), 7, null, null, null, List.of(1, 2)),
+                new AlgorithmModuleService.TraceRequest(List.of(1, 51), 7, null, null, null, List.of(1, 2)),
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2), 7, null, null, null, List.of(1, 2, 3)),
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2), -1, null, null, null, List.of(1, 2)),
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2), 16, null, null, null, List.of(1, 2)))) {
+            assertInvalidInput(knapsack, invalidReq);
+        }
+
+        // Longest Common Subsequence: default + max bound (12 x 12) + validation
+        LongestCommonSubsequenceTraceGenerator lcs = new LongestCommonSubsequenceTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> lcsDefault = lcs.generate(null);
+        assertValidDpGridTrace(lcs, lcsDefault, 8, 7);
+        assertThat(lcsDefault.get(lcsDefault.size() - 1).variables()).containsEntry("lcsLength", 4);
+
+        List<AlgorithmModuleService.TraceStep> lcsMax = lcs.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "ABCDEFGHIJKL", "ACEGIKBDFHJL", null));
+        assertValidDpGridTrace(lcs, lcsMax, 13, 13);
+
+        for (AlgorithmModuleService.TraceRequest invalidReq : List.of(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "   ", "ABC", null),
+                new AlgorithmModuleService.TraceRequest(null, null, null, "A".repeat(13), "ABC", null),
+                new AlgorithmModuleService.TraceRequest(null, null, null, "ABC", "B".repeat(13), null))) {
+            assertInvalidInput(lcs, invalidReq);
+        }
+
+        // Edit Distance: default + identical + max bound (12 x 12) + validation
+        EditDistanceTraceGenerator edit = new EditDistanceTraceGenerator();
+        List<AlgorithmModuleService.TraceStep> editDefault = edit.generate(null);
+        assertValidDpGridTrace(edit, editDefault, 6, 4);
+        assertThat(editDefault.get(editDefault.size() - 1).variables()).containsEntry("editDistance", 3);
+
+        List<AlgorithmModuleService.TraceStep> editSame = edit.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "ALGO", "ALGO", null));
+        assertValidDpGridTrace(edit, editSame, 5, 5);
+        assertThat(editSame.get(editSame.size() - 1).variables()).containsEntry("editDistance", 0);
+
+        List<AlgorithmModuleService.TraceStep> editMax = edit.generate(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "ABCDEFGHIJKL", "ZYXWVUTSRQPO", null));
+        assertValidDpGridTrace(edit, editMax, 13, 13);
+        assertThat(editMax.get(editMax.size() - 1).variables()).containsEntry("editDistance", 12);
+
+        for (AlgorithmModuleService.TraceRequest invalidReq : List.of(
+                new AlgorithmModuleService.TraceRequest(null, null, null, "", "ROS", null),
+                new AlgorithmModuleService.TraceRequest(null, null, null, "A".repeat(13), "ROS", null),
+                new AlgorithmModuleService.TraceRequest(null, null, null, "HORSE", "R".repeat(13), null))) {
+            assertInvalidInput(edit, invalidReq);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void backtrackingGeneratorsProduceImmutableSnapshotsAndRespectBounds() {
+        // N-Queens: n=1, n=2/3 NOT_FOUND, n=4 default, n=6 max bound, invalid bounds
+        NQueensTraceGenerator nQueens = new NQueensTraceGenerator();
+        int nQueensMaxLine = nQueens.referenceJavaCode().split("\n", -1).length;
+
+        List<AlgorithmModuleService.TraceStep> nq4 = nQueens.generate(null);
+        assertValidNQueensTrace(nq4, nQueensMaxLine, 4, 2);
+
+        List<AlgorithmModuleService.TraceStep> nq1 =
+                nQueens.generate(new AlgorithmModuleService.TraceRequest(null, 1, null));
+        assertValidNQueensTrace(nq1, nQueensMaxLine, 1, 1);
+
+        for (int unsolvable : List.of(2, 3)) {
+            List<AlgorithmModuleService.TraceStep> steps =
+                    nQueens.generate(new AlgorithmModuleService.TraceRequest(null, unsolvable, null));
+            assertValidNQueensTrace(steps, nQueensMaxLine, unsolvable, 0);
+            assertThat(steps)
+                    .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.NOT_FOUND);
+        }
+
+        List<AlgorithmModuleService.TraceStep> nq6 =
+                nQueens.generate(new AlgorithmModuleService.TraceRequest(null, 6, null));
+        assertValidNQueensTrace(nq6, nQueensMaxLine, 6, 4);
+
+        for (int invalidN : List.of(0, 7)) {
+            assertInvalidInput(nQueens, new AlgorithmModuleService.TraceRequest(null, invalidN, null));
+        }
+
+        // Subsets / Power Set: default (3 -> 8), max bound (4 -> 16), validation
+        SubsetsTraceGenerator subsets = new SubsetsTraceGenerator();
+        int subsetsMaxLine = subsets.referenceJavaCode().split("\n", -1).length;
+        List<AlgorithmModuleService.TraceStep> subsetsDefault = subsets.generate(null);
+        assertValidBacktrackingListTrace(subsetsDefault, subsetsMaxLine, 8, false);
+
+        List<AlgorithmModuleService.TraceStep> subsetsMax = subsets.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 3, 4), null, null));
+        assertValidBacktrackingListTrace(subsetsMax, subsetsMaxLine, 16, false);
+
+        for (List<Integer> invalidArr : List.<List<Integer>>of(List.of(), List.of(1, 2, 3, 4, 5))) {
+            assertThatThrownBy(() ->
+                            subsets.generate(new AlgorithmModuleService.TraceRequest(invalidArr, null, null)))
+                    .isInstanceOf(ApiException.class)
+                    .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+
+        // Permutations: default (3 -> 6), max bound (4 -> 24, <= 250 steps), validation
+        PermutationsTraceGenerator perms = new PermutationsTraceGenerator();
+        int permsMaxLine = perms.referenceJavaCode().split("\n", -1).length;
+        List<AlgorithmModuleService.TraceStep> permsDefault = perms.generate(null);
+        assertValidBacktrackingListTrace(permsDefault, permsMaxLine, 6, true);
+
+        List<AlgorithmModuleService.TraceStep> permsMax = perms.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 3, 4), null, null));
+        assertThat(permsMax.size()).isLessThanOrEqualTo(250);
+        assertValidBacktrackingListTrace(permsMax, permsMaxLine, 24, true);
+
+        for (List<Integer> invalidArr : List.<List<Integer>>of(List.of(), List.of(1, 2, 3, 4, 5))) {
+            assertThatThrownBy(() ->
+                            perms.generate(new AlgorithmModuleService.TraceRequest(invalidArr, null, null)))
+                    .isInstanceOf(ApiException.class)
+                    .satisfies(ex -> assertThat(((ApiException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST));
+        }
+    }
+
+    private static void assertInvalidInput(TraceGenerator gen, AlgorithmModuleService.TraceRequest req) {
+        assertThatThrownBy(() -> gen.generate(req))
+                .isInstanceOf(ApiException.class)
+                .satisfies(ex -> {
+                    ApiException apiEx = (ApiException) ex;
+                    assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(apiEx.getCode()).isEqualTo("INVALID_INPUT");
+                });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void assertValidDpGridTrace(
+            TraceGenerator gen,
+            List<AlgorithmModuleService.TraceStep> steps,
+            int expectedRows,
+            int expectedCols) {
+        int maxLine = gen.referenceJavaCode().split("\n", -1).length;
+        assertThat(steps).isNotEmpty();
+        assertThat(steps.size()).isLessThanOrEqualTo(TraceBuilder.MAX_STEPS);
+
+        for (AlgorithmModuleService.TraceStep step : steps) {
+            assertThat(step.activeLine()).isBetween(1, maxLine);
+            Map<String, Object> snap = step.stateSnapshot();
+            assertThat(snap)
+                    .containsKeys(
+                            "grid",
+                            "rowLabels",
+                            "colLabels",
+                            "activeCell",
+                            "dependencyCells",
+                            "highlightedCells",
+                            "mode");
+            assertThatThrownBy(() -> snap.put("mutated", true))
+                    .isInstanceOf(UnsupportedOperationException.class);
+
+            List<List<Integer>> grid = (List<List<Integer>>) snap.get("grid");
+            assertThat(grid).hasSize(expectedRows);
+            assertThat(grid.get(0)).hasSize(expectedCols);
+            assertThatThrownBy(() -> grid.add(List.of())).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> grid.get(0).add(99)).isInstanceOf(UnsupportedOperationException.class);
+
+            List<String> rowLabels = (List<String>) snap.get("rowLabels");
+            List<String> colLabels = (List<String>) snap.get("colLabels");
+            assertThat(rowLabels).hasSize(expectedRows);
+            assertThat(colLabels).hasSize(expectedCols);
+            assertThatThrownBy(() -> rowLabels.add("x")).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> colLabels.add("x")).isInstanceOf(UnsupportedOperationException.class);
+
+            List<List<Integer>> deps = (List<List<Integer>>) snap.get("dependencyCells");
+            List<List<Integer>> highlights = (List<List<Integer>>) snap.get("highlightedCells");
+            assertThatThrownBy(() -> deps.add(List.of(0, 0))).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> highlights.add(List.of(0, 0))).isInstanceOf(UnsupportedOperationException.class);
+        }
+
+        AlgorithmModuleService.TraceStep last = steps.get(steps.size() - 1);
+        assertThat(last.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(last.stateSnapshot().get("mode")).isEqualTo("DONE");
+        assertThat(last.stateSnapshot().get("activeCell")).isNull();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void assertValidNQueensTrace(
+            List<AlgorithmModuleService.TraceStep> steps,
+            int maxLine,
+            int expectedSize,
+            int expectedSolutions) {
+        assertThat(steps).isNotEmpty();
+        assertThat(steps.size()).isLessThanOrEqualTo(TraceBuilder.MAX_STEPS);
+
+        for (AlgorithmModuleService.TraceStep step : steps) {
+            assertThat(step.activeLine()).isBetween(1, maxLine);
+            Map<String, Object> snap = step.stateSnapshot();
+            assertThat(snap).containsKeys("board", "row", "col", "conflicts", "solutionsCount");
+            assertThatThrownBy(() -> snap.put("mutated", true))
+                    .isInstanceOf(UnsupportedOperationException.class);
+
+            List<List<Integer>> board = (List<List<Integer>>) snap.get("board");
+            assertThat(board).hasSize(expectedSize);
+            assertThat(board.get(0)).hasSize(expectedSize);
+            assertThatThrownBy(() -> board.add(List.of())).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> board.get(0).add(1)).isInstanceOf(UnsupportedOperationException.class);
+
+            List<List<Integer>> conflicts = (List<List<Integer>>) snap.get("conflicts");
+            assertThatThrownBy(() -> conflicts.add(List.of(0, 0)))
+                    .isInstanceOf(UnsupportedOperationException.class);
+        }
+
+        AlgorithmModuleService.TraceStep last = steps.get(steps.size() - 1);
+        assertThat(last.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(last.stateSnapshot().get("solutionsCount")).isEqualTo(expectedSolutions);
+        assertThat(last.variables()).containsEntry("solutionsCount", expectedSolutions);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void assertValidBacktrackingListTrace(
+            List<AlgorithmModuleService.TraceStep> steps,
+            int maxLine,
+            int expectedSolutions,
+            boolean expectUsed) {
+        assertThat(steps).isNotEmpty();
+        assertThat(steps.size()).isLessThanOrEqualTo(TraceBuilder.MAX_STEPS);
+
+        for (AlgorithmModuleService.TraceStep step : steps) {
+            assertThat(step.activeLine()).isBetween(1, maxLine);
+            Map<String, Object> snap = step.stateSnapshot();
+            assertThat(snap).containsKeys("candidates", "path", "solutions", "action");
+            if (expectUsed) {
+                assertThat(snap).containsKey("used");
+                List<Boolean> used = (List<Boolean>) snap.get("used");
+                assertThatThrownBy(() -> used.add(true)).isInstanceOf(UnsupportedOperationException.class);
+            } else {
+                assertThat(snap).containsKey("index");
+            }
+            assertThatThrownBy(() -> snap.put("mutated", true))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            List<Integer> candidates = (List<Integer>) snap.get("candidates");
+            List<Integer> path = (List<Integer>) snap.get("path");
+            List<List<Integer>> solutions = (List<List<Integer>>) snap.get("solutions");
+            assertThatThrownBy(() -> candidates.add(99)).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> path.add(99)).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> solutions.add(List.of())).isInstanceOf(UnsupportedOperationException.class);
+        }
+
+        AlgorithmModuleService.TraceStep last = steps.get(steps.size() - 1);
+        assertThat(last.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(last.stateSnapshot().get("action")).isEqualTo("DONE");
+        List<List<Integer>> finalSolutions =
+                (List<List<Integer>>) last.stateSnapshot().get("solutions");
+        assertThat(finalSolutions).hasSize(expectedSolutions);
     }
 }
