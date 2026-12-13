@@ -1,31 +1,32 @@
 # AlgoViz Java — Master Test Report
 
 **Document ID:** AVJ-DOC-17  
-**Version:** 1.0  
-**Date:** 2026-12-10  
+**Version:** 1.1  
+**Date:** 2026-12-13  
 **Project:** AlgoViz Java – AI-Powered Interactive Java Data Structures and Algorithms Learning Platform  
 **Author:** Individual Capstone Developer  
-**Status:** Step 17 Verification Updated  
+**Status:** Category-Wise Expansion & Step 17 Verification Updated  
 
 ---
 
 ## 1. Executive Summary
 
-Step 17 verified functional behavior, OpenAPI 3.0.3 contract parity, multi-role RBAC/IDOR security, adversarial sandbox isolation, and browser workflows across all three application modules (`backend/`, `sandbox-worker/`, and `frontend/`):
+Current verification runs establish functional behavior, 14-category / 209-algorithm expansion (`30` live interactive trace generators + `179` reference-only modules), OpenAPI 3.0.3 contract parity, multi-role RBAC/IDOR security, adversarial sandbox isolation, and automated workflows across all three application modules (`backend/`, `sandbox-worker/`, and `frontend/`):
 
 | Test Suite | Command / Runner | Scope | Result |
 | :--- | :--- | :--- | :--- |
-| **Backend Static Analysis & JUnit 5 Suite** | `backend/mvnw -B spotless:check checkstyle:check test` | 27 test classes (Services, WebMvc controllers, Algorithm traces, OpenAPI parity, RBAC/IDOR, 25-user benchmark) | **92 / 92 passed** (0 Checkstyle violations, Spotless clean) |
+| **Backend Static Analysis & JUnit 5 Suite** | `backend/mvnw -B spotless:check checkstyle:check test` | 29 test classes (Services, WebMvc controllers, 30 algorithm trace generators & 209-entry catalog, OpenAPI parity, RBAC/IDOR, 25-user benchmark) | **107 / 107 passed** (0 Checkstyle violations, Spotless clean) |
 | **Sandbox Worker Static Analysis & Pen-Tests** | `sandbox-worker/mvnw -B spotless:check checkstyle:check test` | 6 test classes (Docker args, Seccomp allowlist, Real-JVM harness & adversarial attacks, Output caps, Worker loop, Redis password URI) | **15 / 15 passed** (0 Checkstyle violations, Spotless clean) |
-| **Frontend Static Checks, Build & Vitest** | `npm run format:check && npm run lint && npm run typecheck && npm test && npm run build` | Prettier, ESLint, TypeScript `tsc -b`, 12 Vitest suites (`jsdom`), Vite production bundle | **32 / 32 passed** (12/12 files; 2,278 Vite modules built) |
-| **Frontend Playwright Chromium E2E** | `npm run test:e2e` | Real headless Chromium (`chromium-1254`) against production `vite preview` server (`http://127.0.0.1:4173`) | **2 / 2 workflows passed** (13.1 s; API mocked at network boundary via `page.route`) |
-| **Backend Testcontainers Suite (`@Tag("integration")`)** | `backend/mvnw -B verify` | `DatabaseRedisFlywayIntegrationTest` (live PostgreSQL 16 + Redis 7 + Flyway `V1`) | **Not run on build host** *(Docker Desktop daemon offline; excluded by Surefire `<excludedGroups>integration</excludedGroups>` — scheduled for Linux VPS smoke run in Step 18)* |
+| **Frontend Static Checks, Build & Vitest** | `npm run format:check && npm run lint && npm run typecheck && npm test && npm run build` | Prettier, ESLint, TypeScript `tsc -b`, 12 Vitest suites (`jsdom`), Vite production bundle | **35 / 35 passed** (12/12 files; 2,280 Vite modules built) |
+| **Frontend Playwright Chromium E2E** | `npm run test:e2e` | Real headless Chromium against production `vite preview` server (`http://127.0.0.1:4173`) | **2 / 2 workflows passed** (12.3 s; API mocked at network boundary via `page.route`) |
+| **Live Docker Compose Migration & API Smoke** | `docker compose up -d --build` + `psql` + Nginx/Backend REST checks | Live upgrade of PostgreSQL 16 (`V1 -> V2__expand_algorithm_categories.sql`), Redis 7, Spring Boot backend, and Nginx frontend | **Passed** (`V2` applied `0.077s`, `209` rows / `14` categories / `30` live traces, `422` reference trace guard) |
+| **Backend Testcontainers Suite (`@Tag("integration")`)** | `backend/mvnw -B verify` | `DatabaseRedisFlywayIntegrationTest` (Testcontainers ephemeral lifecycle) | **Not re-run standalone** *(superseded by live Docker Compose `postgres` + `redis` + Flyway `V2` verification above)* |
 
 ---
 
 ## 2. Backend Module Test Matrix (`backend/`)
 
-All `27` Surefire test classes (`92` test methods) passed with zero failures, errors, or skips:
+All `29` Surefire test classes (`107` test methods) passed with zero failures, errors, or skips:
 
 | Test Class | Cases | Covered Scope | Source Link |
 | :--- | :---: | :--- | :--- |
@@ -34,8 +35,10 @@ All `27` Surefire test classes (`92` test methods) passed with zero failures, er
 | `AiTutorServiceTest` | 11 | Prompt sanitization, non-spoiler `HINT` code redaction, Redis cache precedence, global/user quota fallback, hidden-test exclusion | [AiTutorServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/ai/service/AiTutorServiceTest.java) |
 | `GeminiAiTutorProviderTest` | 5 | `MockRestServiceServer` JSON extract, `<untrusted_student_input>` tags, `429` cooldown circuit breaker & recovery, `AiHttpConfig` timeouts | [GeminiAiTutorProviderTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/ai/service/GeminiAiTutorProviderTest.java) |
 | `AiTutorControllerTest` | 3 | Auth `401`, prompt `@Size` `400` validation, `/ask` and `/quota` contracts | [AiTutorControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/ai/web/AiTutorControllerTest.java) |
-| `AlgorithmTraceEngineTest` | 9 | All 16 algorithm trace generators (`activeLine` bounds `[1, maxLine]`, final `DONE` step, `BR-002` bounds, DS Lab ops, AVL rotations, Dijkstra weights, immutable snapshot copies) | [AlgorithmTraceEngineTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/algorithm/trace/AlgorithmTraceEngineTest.java) |
-| `AlgorithmControllerTest` | 2 | Catalog, detail, trace, and DS Lab REST endpoints | [AlgorithmControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/algorithm/web/AlgorithmControllerTest.java) |
+| `AlgorithmCatalogAndServiceTest` | 5 | Validates 209-entry 14-category `catalog.json` loading, category filtering & legacy alias expansion, `422 TRACE_NOT_SUPPORTED` for reference-only entries, `404` unknown slug, and idempotent upsert | [AlgorithmCatalogAndServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/algorithm/service/AlgorithmCatalogAndServiceTest.java) |
+| `AlgorithmServiceTest` | 3 | Category alias normalization, catalog fallback & persistence listing behavior | [AlgorithmServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/algorithm/service/AlgorithmServiceTest.java) |
+| `AlgorithmTraceEngineTest` | 14 | All 30 algorithm trace generators (`activeLine` bounds `[1, maxLine]`, final `DONE` step, `BR-002` bounds, Cat 1 & Cat 2 pointers/sorting/window/negative-offset guards, Cat 8 DP bounds, Cat 12 Sieve, DS Lab ops, AVL rotations, Dijkstra weights, immutable snapshot copies) | [AlgorithmTraceEngineTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/algorithm/trace/AlgorithmTraceEngineTest.java) |
+| `AlgorithmControllerTest` | 3 | Catalog, detail, trace, `422 TRACE_NOT_SUPPORTED`, and DS Lab REST endpoints | [AlgorithmControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/algorithm/web/AlgorithmControllerTest.java) |
 | `AnalyticsServiceTest` | 4 | Zero-activity safety, mastery weighting across lessons/challenges/quizzes, quiz activity merge, weakest-topic recommendations | [AnalyticsServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/analytics/service/AnalyticsServiceTest.java) |
 | `AnalyticsControllerTest` | 1 | Summary, topic mastery, and recommendation endpoints | [AnalyticsControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/analytics/web/AnalyticsControllerTest.java) |
 | `AuthServiceTest` | 4 | Register `STUDENT` role lock, BCrypt hashing, refresh rotation & Redis revocation | [AuthServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/auth/service/AuthServiceTest.java) |
@@ -52,7 +55,7 @@ All `27` Surefire test classes (`92` test methods) passed with zero failures, er
 | `LearningServiceTest` | 7 | Draft exclusion, idempotent completion, course cache eviction, publish-only RAG chunk indexing, paragraph splitting, canonical slug alias lookup | [LearningServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/learning/service/LearningServiceTest.java) |
 | `PracticeServiceTest` | 8 | Hidden test stripping, publish sample requirement, quiz scoring/validation, topic-slug quiz fallback, verdict sync | [PracticeServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/practice/service/PracticeServiceTest.java) |
 | `ChallengeAndAssessmentControllerTest` | 1 | Assessment pre-submit withholding of `correctOptionId` and `explanationMarkdown` | [ChallengeAndAssessmentControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/practice/web/ChallengeAndAssessmentControllerTest.java) |
-| `OpenApiContractParityTest` | 1 | Validates all `>= 50` `/api/v1/*` paths and HTTP methods in `docs/API_SPECIFICATION.yaml` map to active `@RestController` handlers | [OpenApiContractParityTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/qa/OpenApiContractParityTest.java) |
+| `OpenApiContractParityTest` | 2 | Validates all `>= 50` `/api/v1/*` paths/methods and expanded `AlgorithmCategory` enum values in `docs/API_SPECIFICATION.yaml` map cleanly to runtime definitions | [OpenApiContractParityTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/qa/OpenApiContractParityTest.java) |
 | `SecurityRbacAndIdorWebTest` | 3 | Cross-user execution/SSE IDOR `403`, unauthenticated `401` JSON envelope, `429` rate limit, `400` slug check | [SecurityRbacAndIdorWebTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/qa/SecurityRbacAndIdorWebTest.java) |
 | `Step17EmpiricalBenchmarkTest` | 1 | 25-concurrent-user HTTP/trace benchmark suite | [Step17EmpiricalBenchmarkTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/qa/Step17EmpiricalBenchmarkTest.java) |
 | `UserControllerTest` | 1 | Profile retrieval and update endpoint | [UserControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/user/web/UserControllerTest.java) |
@@ -74,13 +77,14 @@ All `6` Surefire classes (`15` tests) passed with `0` failures and `0` Checkstyl
 
 ## 4. Frontend Unit & Playwright E2E Coverage (`frontend/`)
 
-- **Vitest (`12` files / `32` tests passed in `33.75 s`):** Covers shared UI primitives, API client refresh/error handling, Auth & RBAC guards (including refresh token cleanup on password change), Dashboard/Learning, Visualization playback (`useTracePlayer` & all 4 SVG/bar renderers), Java Sandbox & AI Tutor Drawer (`HINT`, `GENERATE_PRACTICE_QUESTION`, `CACHE`, `FALLBACK`), Challenge/Assessment/Analytics pages, Instructor Studio, and Admin Console (including quota form preservation during user/audit filtering).
-- **Playwright Chromium E2E ([algoviz-e2e.spec.ts](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/frontend/e2e/algoviz-e2e.spec.ts), `2` comprehensive workflows passed in `13.1 s` against `vite preview` build):**
+- **Vitest (`12` files / `35` tests passed in `15.34 s`):** Covers shared UI primitives, API client refresh/error handling, Auth & RBAC guards (including refresh token cleanup on password change), Dashboard/Learning, Visualization playback (`useTracePlayer`, all 4 SVG/bar renderers, 14-category `AlgorithmCatalogBrowser` filtering, dynamic scalar/array inputs, Reference-Only view & `Try in Java Sandbox` pre-fill), Java Sandbox & AI Tutor Drawer (`HINT`, `GENERATE_PRACTICE_QUESTION`, `CACHE`, `FALLBACK`), Challenge/Assessment/Analytics pages, Instructor Studio, and Admin Console (including quota form preservation during user/audit filtering).
+- **Playwright Chromium E2E ([algoviz-e2e.spec.ts](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/frontend/e2e/algoviz-e2e.spec.ts), `2` comprehensive workflows passed in `12.3 s` against `vite preview` build):**
   1. Landing API health badge -> dark theme toggle -> login -> lesson completion -> Bubble Sort Visualizer custom array (`5,1,4,2`) -> `DONE` step -> `BR-002` validation alert -> Dijkstra graph switch + `graph-svg` render check -> Sandbox Java run (`COMPLETED` + stdout `<pre>` `42`) -> AI Tutor Drawer (`Practice Q (P2)` + `Fallback Mode`).
   2. Two Sum challenge with hidden test (`3,3|6`) verified absent from DOM + `3/3` submit -> MCQ Assessment (`100%`) -> Analytics earned badge (`First Byte Mastered`) + `/settings/profile` link -> `STUDENT` blocked from `/admin` and `/instructor` (`Insufficient Permissions`) -> Admin quota update & audit logs -> Instructor publish toggle -> `390x844` mobile layout overflow check (`scrollWidth <= clientWidth`).
 
 ---
 
-## 5. Known Verification Environment Gaps (For Live VPS Deployment)
+## 5. Live Docker Verification & Remaining Manual Checks
 
-- **Docker Engine / Testcontainers Offline on Windows Build Host:** Local `docker info` reports the Linux Engine named pipe is unavailable (`//./pipe/dockerDesktopLinuxEngine`), so [DatabaseRedisFlywayIntegrationTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/integration/DatabaseRedisFlywayIntegrationTest.java) and live container spawns (`--network=none` / `--read-only` / seccomp enforcement inside a Docker daemon) must be verified via `./scripts/smoke-test.sh` and `./mvnw -B verify` on the Docker-enabled Linux VPS in Step 18.
+- **Live Docker Compose Migration & REST Verification (2026-12-13):** Docker Desktop (`29.6.2`) built and started all 5 containers (`algoviz-postgres`, `algoviz-redis`, `algoviz-sandbox-worker`, `algoviz-backend`, `algoviz-frontend`), migrated PostgreSQL 16 cleanly from Flyway `V1` to `V2` (`expand algorithm categories`, `0.077s`), and verified via `psql` + live `http://localhost:5173/api/v1/*` requests: `209` seeded algorithms across all `14` categories (`30` `trace_supported=true`, `179` reference-only), `fibonacci-dp` (`9` steps), `kadane-algorithm` (`14` steps), `sieve-of-eratosthenes` (`13` steps), and `422` `TRACE_NOT_SUPPORTED` for `kmp-pattern-matching`.
+- **Interactive Chrome DevTools Inspection (`/visualizer`):** `chrome_devtools` MCP `list_pages` timed out awaiting manual approval of Chrome's `"Allow remote debugging?"` prompt, so interactive DevTools verification on the live stack remains pending user permission in Chrome (covered under mocked network routes by Playwright E2E above).

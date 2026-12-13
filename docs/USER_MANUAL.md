@@ -1,8 +1,8 @@
 # AlgoViz Java — User Manual
 
 **Document ID:** AVJ-DOC-20  
-**Version:** 1.0  
-**Date:** 2026-12-09  
+**Version:** 1.1  
+**Date:** 2026-12-12  
 **Project:** AlgoViz Java – AI-Powered Interactive Java Data Structures and Algorithms Learning Platform  
 **Audience:** Students, Instructors, and Platform Administrators
 
@@ -39,12 +39,15 @@ Once signed in, the left navigation rail gives role-appropriate access:
 3. Inside a lesson, review the Markdown concept breakdown, Big-O time/space complexity notes, and reference Java 21 code snippet. Click **Mark Completed** (idempotent per lesson) to record your progress and trigger XP/streak updates.
 
 ### 2.2 Algorithm Visualizer & DS Laboratory
-- **Supported Visualizers (`16` Seeded Modules):**
-  - *Sorting (`5`):* Bubble Sort (`bubble-sort`), Selection Sort (`selection-sort`), Insertion Sort (`insertion-sort`), Merge Sort (`merge-sort`), Quick Sort (`quick-sort`).
-  - *Searching (`2`):* Linear Search (`linear-search`), Binary Search (`binary-search`).
-  - *Linear Structures (`3`):* Stack (`stack`), Queue (`queue`), Singly Linked List (`linked-list`).
-  - *Trees & Heaps (`3`):* Binary Search Tree (`bst`), Binary Heap (`binary-heap`), AVL Tree (`avl`).
-  - *Graphs (`3`):* Breadth-First Search (`bfs`), Depth-First Search (`dfs`), Dijkstra's Shortest Path (`dijkstra`).
+- **Category-Wise Catalog (`209` Algorithms across `14` Categories, including `30` Live Interactive Visualizers):**
+  - Open **Algorithm Directory** inside `/visualizer` (or use the category-grouped dropdown) to browse all `14` DSA categories in curriculum order, filter by category pills or keyword search, and launch any module:
+    1. *Arrays & Basic Techniques (`13`):* `9` live traces (`linear-search`, `binary-search`, `lower-upper-bound`, `kadane-algorithm`, `moores-voting`, `dutch-national-flag`, `two-pointers`, `sliding-window-fixed`, `prefix-sum`) + reference modules.
+    2. *Sorting Algorithms (`11`):* `9` live traces (`bubble-sort`, `selection-sort`, `insertion-sort`, `merge-sort`, `quick-sort`, `heap-sort`, `counting-sort`, `radix-sort`, `shell-sort`) + reference modules.
+    3. *String Algorithms (`11`)*, *Linked List Algorithms (`12`)* (`linked-list` live), *Stack & Queue Algorithms (`14`)* (`stack`, `queue` live), *Tree Algorithms (`28`)* (`bst`, `binary-heap`, `avl` live), *Graph Algorithms (`30`)* (`bfs`, `dfs`, `dijkstra` live).
+    4. *Dynamic Programming (`28`):* `2` live traces (`fibonacci-dp`, `coin-change-dp`) + reference modules; *Greedy (`12`)*, *Backtracking (`12`)*, *Bit Manipulation (`12`)*, *Mathematical (`15`)* (`sieve-of-eratosthenes` live), *Computational Geometry (`6`)*, *Concurrency & Advanced (`5`)*.
+- **Interactive Traces vs Reference-Only Modules:**
+  - Algorithms marked **Live Trace** (`30` modules) render animated visual diffs (Array/Bars, Graph/Tree, Recursion/DP steps) with dynamic parameter inputs driven by each module's `defaultInput` (e.g., Target `n` / `amount`, Coins, Target Key, Window Size, or Custom Integer Array up to `30` elements per `BR-002`).
+  - **Reference-Only** modules (`179` modules) display complexity analysis, stability & Java implementation notes (`javaNote`), and full Java 21 source code without calling `/trace`. Click **Try in Java Sandbox** to open `/sandbox` pre-loaded with the module's reference Java code.
 - **Synchronized Code & Playback Controls:**
   - Use the transport controls (**Play / Pause**, **Previous Step**, **Next Step**, **Reset**, step scrubber, and speed selector from `0.25x` to `4x`) or focus the player and use keyboard shortcuts:
     `Space` (Play / Pause) · `ArrowRight` (Next step) · `ArrowLeft` (Previous step) · `Home` (First step) · `End` (Last step).
