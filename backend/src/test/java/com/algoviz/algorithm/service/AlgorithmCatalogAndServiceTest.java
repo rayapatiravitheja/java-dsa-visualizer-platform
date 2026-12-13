@@ -164,11 +164,11 @@ class AlgorithmCatalogAndServiceTest {
 
     @Test
     void getAlgorithmReturnsReferenceOnlyEntriesAndJavaNotes() {
-        AlgorithmModuleService.AlgorithmDetailResponse kmp = service.getAlgorithm("kmp-pattern-matching");
-        assertThat(kmp.slug()).isEqualTo("kmp-pattern-matching");
-        assertThat(kmp.category()).isEqualTo(AlgorithmCategory.STRINGS);
-        assertThat(kmp.traceSupported()).isFalse();
-        assertThat(kmp.referenceJavaCode()).isNotBlank();
+        AlgorithmModuleService.AlgorithmDetailResponse ahoCorasick = service.getAlgorithm("aho-corasick");
+        assertThat(ahoCorasick.slug()).isEqualTo("aho-corasick");
+        assertThat(ahoCorasick.category()).isEqualTo(AlgorithmCategory.STRINGS);
+        assertThat(ahoCorasick.traceSupported()).isFalse();
+        assertThat(ahoCorasick.referenceJavaCode()).isNotBlank();
 
         AlgorithmModuleService.AlgorithmDetailResponse timSort = service.getAlgorithm("tim-sort");
         assertThat(timSort.category()).isEqualTo(AlgorithmCategory.SORTING);
@@ -184,7 +184,7 @@ class AlgorithmCatalogAndServiceTest {
     @Test
     void generateTraceRejectsReferenceOnlyEntriesWith422AndMissingWith404() {
         assertThatThrownBy(() -> service.generateTrace(
-                        "kmp-pattern-matching", new AlgorithmModuleService.TraceRequest(null, null, null)))
+                        "tim-sort", new AlgorithmModuleService.TraceRequest(null, null, null)))
                 .isInstanceOf(ApiException.class)
                 .satisfies(ex -> {
                     ApiException apiEx = (ApiException) ex;

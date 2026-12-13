@@ -42,7 +42,10 @@ class AlgorithmTraceEngineTest {
             new ShellSortTraceGenerator(),
             new FibonacciDpTraceGenerator(),
             new CoinChangeDpTraceGenerator(),
-            new SieveOfEratosthenesTraceGenerator());
+            new SieveOfEratosthenesTraceGenerator(),
+            new KmpTraceGenerator(),
+            new RabinKarpTraceGenerator(),
+            new ZAlgorithmTraceGenerator());
 
     @Test
     void everyAlgorithmProducesValidActiveLinesAndEndsWithDone() {
@@ -467,5 +470,110 @@ class AlgorithmTraceEngineTest {
                         assertThat(apiEx.getCode()).isEqualTo("INVALID_INPUT");
                     });
         }
+    }
+
+    @Test
+    void stringPatternGeneratorsHandleDefaultMultiMatchNoMatchLongPatternAndValidation() {
+        List<TraceGenerator> stringGenerators = List.of(
+                new KmpTraceGenerator(), new RabinKarpTraceGenerator(), new ZAlgorithmTraceGenerator());
+
+        for (TraceGenerator gen : stringGenerators) {
+            int maxLine = gen.referenceJavaCode().split("\n", -1).length;
+
+            // Default input: "ababcabcabababd" contains "ababd" at index 10
+            List<AlgorithmModuleService.TraceStep> defaultSteps = gen.generate(null);
+            assertValidStringTrace(gen, defaultSteps, maxLine, List.of(10), true);
+
+            // Overlapping multi-match: "ababa" contains "aba" at [0, 2]
+            AlgorithmModuleService.TraceRequest multiMatchReq =
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "ababa", "aba", null);
+            List<AlgorithmModuleService.TraceStep> multiSteps = gen.generate(multiMatchReq);
+            assertValidStringTrace(gen, multiSteps, maxLine, List.of(0, 2), true);
+
+            // No-match: emits NOT_FOUND and empty matchedIndices
+            AlgorithmModuleService.TraceRequest noMatchReq =
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "abcdefgh", "xyz", null);
+            List<AlgorithmModuleService.TraceStep> noMatchSteps = gen.generate(noMatchReq);
+            assertValidStringTrace(gen, noMatchSteps, maxLine, List.of(), false);
+
+            // Pattern longer than text: emits NOT_FOUND and ends cleanly with DONE
+            AlgorithmModuleService.TraceRequest longPatternReq =
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "ab", "abcdef", null);
+            List<AlgorithmModuleService.TraceStep> longPatternSteps = gen.generate(longPatternReq);
+            assertValidStringTrace(gen, longPatternSteps, maxLine, List.of(), false);
+
+            // Validation errors on blank or oversized text/pattern
+            for (AlgorithmModuleService.TraceRequest invalidReq : List.of(
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "   ", "abc", null),
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "", "abc", null),
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "abc", "   ", null),
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "abc", "", null),
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "a".repeat(65), "a", null),
+                    new AlgorithmModuleService.TraceRequest(null, null, null, "abc", "a".repeat(33), null))) {
+                assertThatThrownBy(() -> gen.generate(invalidReq))
+                        .isInstanceOf(ApiException.class)
+                        .satisfies(ex -> {
+                            ApiException apiEx = (ApiException) ex;
+                            assertThat(apiEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                            assertThat(apiEx.getCode()).isEqualTo("INVALID_INPUT");
+                        });
+            }
+        }
+
+        // Algorithm-specific auxiliary fields and variables
+        List<AlgorithmModuleService.TraceStep> kmpSteps = new KmpTraceGenerator().generate(null);
+        assertThat(kmpSteps.get(kmpSteps.size() - 1).stateSnapshot())
+                .containsEntry("auxLabel", "LPS")
+                .containsEntry("auxArray", List.of(0, 0, 1, 2, 0));
+
+        List<AlgorithmModuleService.TraceStep> rkSteps = new RabinKarpTraceGenerator().generate(null);
+        assertThat(rkSteps)
+                .anySatisfy(step -> assertThat(step.variables()).containsKeys("hashPattern", "hashWindow"));
+
+        List<AlgorithmModuleService.TraceStep> zSteps = new ZAlgorithmTraceGenerator().generate(null);
+        assertThat(zSteps.get(zSteps.size() - 1).stateSnapshot()).containsEntry("auxLabel", "Z-Array");
+        assertThat(zSteps.get(zSteps.size() - 1).stateSnapshot().get("auxArray")).isInstanceOf(List.class);
+        assertThat(zSteps).anySatisfy(step -> assertThat(step.variables()).containsKeys("L", "R"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void assertValidStringTrace(
+            TraceGenerator gen,
+            List<AlgorithmModuleService.TraceStep> steps,
+            int maxLine,
+            List<Integer> expectedMatches,
+            boolean expectFound) {
+        assertThat(steps).as("Steps for %s", gen.slug()).isNotEmpty();
+        assertThat(steps.size()).isLessThanOrEqualTo(TraceBuilder.MAX_STEPS);
+
+        for (AlgorithmModuleService.TraceStep step : steps) {
+            assertThat(step.activeLine()).isBetween(1, maxLine);
+            Map<String, Object> snap = step.stateSnapshot();
+            assertThat(snap)
+                    .containsKeys("text", "pattern", "textIndex", "patternIndex", "patternOffset", "matchedIndices");
+            assertThatThrownBy(() -> snap.put("mutated", true))
+                    .isInstanceOf(UnsupportedOperationException.class);
+            List<Integer> matched = (List<Integer>) snap.get("matchedIndices");
+            assertThatThrownBy(() -> matched.add(999)).isInstanceOf(UnsupportedOperationException.class);
+            if (snap.containsKey("auxArray")) {
+                List<Integer> aux = (List<Integer>) snap.get("auxArray");
+                assertThatThrownBy(() -> aux.add(999)).isInstanceOf(UnsupportedOperationException.class);
+            }
+        }
+
+        if (expectFound) {
+            assertThat(steps)
+                    .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.FOUND);
+        } else {
+            assertThat(steps)
+                    .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.NOT_FOUND);
+        }
+
+        AlgorithmModuleService.TraceStep last = steps.get(steps.size() - 1);
+        assertThat(last.operationType()).isEqualTo(AlgorithmModuleService.TraceOperationType.DONE);
+        assertThat(last.stateSnapshot().get("textIndex")).isEqualTo(-1);
+        assertThat(last.stateSnapshot().get("patternIndex")).isEqualTo(-1);
+        assertThat(last.stateSnapshot().get("matchedIndices")).isEqualTo(expectedMatches);
+        assertThat(last.variables()).containsEntry("matchCount", expectedMatches.size());
     }
 }

@@ -619,7 +619,10 @@
     "timeComplexity": "O(n + m)",
     "spaceComplexity": "O(m)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<Integer> kmpSearch(String text, String pattern) {\n    List<Integer> matches = new ArrayList<>();\n    if (pattern.isEmpty()) {\n        return matches;\n    }\n    int[] lps = buildLps(pattern);\n    int i = 0, j = 0;\n    while (i < text.length()) {\n        if (text.charAt(i) == pattern.charAt(j)) {\n            i++;\n            j++;\n            if (j == pattern.length()) {\n                matches.add(i - j);\n                j = lps[j - 1];\n            }\n        } else if (j > 0) {\n            j = lps[j - 1];\n        } else {\n            i++;\n        }\n    }\n    return matches;\n}\n\nprivate static int[] buildLps(String pattern) {\n    int[] lps = new int[pattern.length()];\n    int len = 0, i = 1;\n    while (i < pattern.length()) {\n        if (pattern.charAt(i) == pattern.charAt(len)) {\n            lps[i++] = ++len;\n        } else if (len > 0) {\n            len = lps[len - 1];\n        } else {\n            lps[i++] = 0;\n        }\n    }\n    return lps;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -636,7 +639,10 @@
     "timeComplexity": "O(n + m) avg, O(nm) worst",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<Integer> rabinKarp(String text, String pattern) {\n    List<Integer> matches = new ArrayList<>();\n    int n = text.length(), m = pattern.length();\n    if (m == 0 || m > n) {\n        return matches;\n    }\n    long base = 256, mod = 1_000_000_007L;\n    long power = 1, patHash = 0, winHash = 0;\n    for (int i = 0; i < m - 1; i++) {\n        power = (power * base) % mod;\n    }\n    for (int i = 0; i < m; i++) {\n        patHash = (patHash * base + pattern.charAt(i)) % mod;\n        winHash = (winHash * base + text.charAt(i)) % mod;\n    }\n    for (int i = 0; i <= n - m; i++) {\n        if (patHash == winHash && text.regionMatches(i, pattern, 0, m)) {\n            matches.add(i);\n        }\n        if (i < n - m) {\n            winHash = (winHash - text.charAt(i) * power % mod + mod) % mod;\n            winHash = (winHash * base + text.charAt(i + m)) % mod;\n        }\n    }\n    return matches;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -653,7 +659,10 @@
     "timeComplexity": "O(n + m)",
     "spaceComplexity": "O(n + m)",
     "referenceJavaCode": "public static int[] computeZArray(String s) {\n    int n = s.length();\n    int[] z = new int[n];\n    int left = 0, right = 0;\n    for (int i = 1; i < n; i++) {\n        if (i <= right) {\n            z[i] = Math.min(right - i + 1, z[i - left]);\n        }\n        while (i + z[i] < n && s.charAt(z[i]) == s.charAt(i + z[i])) {\n            z[i]++;\n        }\n        if (i + z[i] - 1 > right) {\n            left = i;\n            right = i + z[i] - 1;\n        }\n    }\n    return z;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -829,7 +838,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static ListNode reverseIterative(ListNode head) {\n    ListNode prev = null;\n    ListNode curr = head;\n    while (curr != null) {\n        ListNode next = curr.next;\n        curr.next = prev;\n        prev = curr;\n        curr = next;\n    }\n    return prev;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -846,7 +858,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "public static ListNode reverseRecursive(ListNode head) {\n    if (head == null || head.next == null) {\n        return head;\n    }\n    ListNode newHead = reverseRecursive(head.next);\n    head.next.next = head;\n    head.next = null;\n    return newHead;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1045,7 +1060,10 @@
     "timeComplexity": "O(1)",
     "spaceComplexity": "O(k)",
     "referenceJavaCode": "public static class CircularQueue {\n    private final int[] data;\n    private int head = 0, size = 0;\n\n    public CircularQueue(int capacity) {\n        this.data = new int[capacity];\n    }\n\n    public boolean enqueue(int value) {\n        if (size == data.length) {\n            return false;\n        }\n        int tail = (head + size) % data.length;\n        data[tail] = value;\n        size++;\n        return true;\n    }\n\n    public Integer dequeue() {\n        if (size == 0) {\n            return null;\n        }\n        int value = data[head];\n        head = (head + 1) % data.length;\n        size--;\n        return value;\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1062,7 +1080,10 @@
     "timeComplexity": "O(1) amortized",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.Deque;\n\npublic static void dequeDemo() {\n    Deque<Integer> deque = new ArrayDeque<>();\n    deque.addFirst(10);\n    deque.addLast(20);\n    deque.addFirst(5);\n    int front = deque.removeFirst();\n    int back = deque.removeLast();\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1266,7 +1287,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(h)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.Deque;\nimport java.util.List;\n\npublic static List<Integer> preorderIterative(TreeNode root) {\n    List<Integer> res = new ArrayList<>();\n    if (root == null) {\n        return res;\n    }\n    Deque<TreeNode> stack = new ArrayDeque<>();\n    stack.push(root);\n    while (!stack.isEmpty()) {\n        TreeNode node = stack.pop();\n        res.add(node.val);\n        if (node.right != null) {\n            stack.push(node.right);\n        }\n        if (node.left != null) {\n            stack.push(node.left);\n        }\n    }\n    return res;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1283,7 +1307,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(h)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static void postorder(TreeNode root, List<Integer> out) {\n    if (root == null) {\n        return;\n    }\n    postorder(root.left, out);\n    postorder(root.right, out);\n    out.add(root.val);\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1300,7 +1327,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(w)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Queue;\n\npublic static List<List<Integer>> levelOrder(TreeNode root) {\n    List<List<Integer>> levels = new ArrayList<>();\n    if (root == null) {\n        return levels;\n    }\n    Queue<TreeNode> queue = new ArrayDeque<>();\n    queue.offer(root);\n    while (!queue.isEmpty()) {\n        int size = queue.size();\n        List<Integer> level = new ArrayList<>(size);\n        for (int i = 0; i < size; i++) {\n            TreeNode node = queue.poll();\n            level.add(node.val);\n            if (node.left != null) {\n                queue.offer(node.left);\n            }\n            if (node.right != null) {\n                queue.offer(node.right);\n            }\n        }\n        levels.add(level);\n    }\n    return levels;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1582,7 +1612,10 @@
     "timeComplexity": "O(h)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static TreeNode inorderSuccessor(TreeNode root, int target) {\n    TreeNode successor = null;\n    while (root != null) {\n        if (target < root.val) {\n            successor = root;\n            root = root.left;\n        } else {\n            root = root.right;\n        }\n    }\n    return successor;\n}\n\npublic static TreeNode inorderPredecessor(TreeNode root, int target) {\n    TreeNode predecessor = null;\n    while (root != null) {\n        if (target > root.val) {\n            predecessor = root;\n            root = root.right;\n        } else {\n            root = root.left;\n        }\n    }\n    return predecessor;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1650,7 +1683,10 @@
     "timeComplexity": "O(log n)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "import java.util.TreeMap;\n\npublic static class RedBlackNode {\n    static final boolean RED = true;\n    static final boolean BLACK = false;\n    int key;\n    boolean color = RED;\n    RedBlackNode left, right;\n\n    RedBlackNode(int key) {\n        this.key = key;\n    }\n}\n\npublic static RedBlackNode rotateLeft(RedBlackNode h) {\n    RedBlackNode x = h.right;\n    h.right = x.left;\n    x.left = h;\n    x.color = h.color;\n    h.color = RedBlackNode.RED;\n    return x;\n}\n\npublic static TreeMap<Integer, String> javaOrderedMap() {\n    return new TreeMap<>();\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1667,7 +1703,10 @@
     "timeComplexity": "O(n) build, O(log n) query/update",
     "spaceComplexity": "O(4n)",
     "referenceJavaCode": "public static class SegmentTree {\n    private final int n;\n    private final int[] tree;\n\n    public SegmentTree(int[] arr) {\n        this.n = arr.length;\n        this.tree = new int[4 * n];\n        build(arr, 1, 0, n - 1);\n    }\n\n    private void build(int[] arr, int node, int l, int r) {\n        if (l == r) {\n            tree[node] = arr[l];\n            return;\n        }\n        int mid = l + (r - l) / 2;\n        build(arr, 2 * node, l, mid);\n        build(arr, 2 * node + 1, mid + 1, r);\n        tree[node] = tree[2 * node] + tree[2 * node + 1];\n    }\n\n    public void update(int idx, int val) {\n        update(1, 0, n - 1, idx, val);\n    }\n\n    private void update(int node, int l, int r, int idx, int val) {\n        if (l == r) {\n            tree[node] = val;\n            return;\n        }\n        int mid = l + (r - l) / 2;\n        if (idx <= mid) {\n            update(2 * node, l, mid, idx, val);\n        } else {\n            update(2 * node + 1, mid + 1, r, idx, val);\n        }\n        tree[node] = tree[2 * node] + tree[2 * node + 1];\n    }\n\n    public int query(int ql, int qr) {\n        return query(1, 0, n - 1, ql, qr);\n    }\n\n    private int query(int node, int l, int r, int ql, int qr) {\n        if (qr < l || r < ql) {\n            return 0;\n        }\n        if (ql <= l && r <= qr) {\n            return tree[node];\n        }\n        int mid = l + (r - l) / 2;\n        return query(2 * node, l, mid, ql, qr) + query(2 * node + 1, mid + 1, r, ql, qr);\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1684,7 +1723,10 @@
     "timeComplexity": "O(log n) update/query",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "public static class FenwickTree {\n    private final int[] bit;\n\n    public FenwickTree(int n) {\n        this.bit = new int[n + 1];\n    }\n\n    public void add(int idx, int delta) {\n        for (int i = idx + 1; i < bit.length; i += i & -i) {\n            bit[i] += delta;\n        }\n    }\n\n    public int prefixSum(int idx) {\n        int sum = 0;\n        for (int i = idx + 1; i > 0; i -= i & -i) {\n            sum += bit[i];\n        }\n        return sum;\n    }\n\n    public int rangeSum(int left, int right) {\n        return prefixSum(right) - (left > 0 ? prefixSum(left - 1) : 0);\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1701,7 +1743,10 @@
     "timeComplexity": "O(L) per operation",
     "spaceComplexity": "O(total characters)",
     "referenceJavaCode": "import java.util.HashMap;\nimport java.util.Map;\n\npublic static class PrefixTree {\n    static class Node {\n        Map<Character, Node> next = new HashMap<>();\n        boolean terminal;\n    }\n\n    private final Node root = new Node();\n\n    public void insert(String key) {\n        Node curr = root;\n        for (char ch : key.toCharArray()) {\n            curr = curr.next.computeIfAbsent(ch, k -> new Node());\n        }\n        curr.terminal = true;\n    }\n\n    public boolean search(String key) {\n        Node curr = root;\n        for (char ch : key.toCharArray()) {\n            curr = curr.next.get(ch);\n            if (curr == null) {\n                return false;\n            }\n        }\n        return curr.terminal;\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1718,7 +1763,10 @@
     "timeComplexity": "O(log n) amortized",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "public static class SplayTree {\n    static class Node {\n        int key;\n        Node left, right;\n        Node(int key) { this.key = key; }\n    }\n\n    private Node rotateRight(Node x) {\n        Node y = x.left;\n        x.left = y.right;\n        y.right = x;\n        return y;\n    }\n\n    private Node rotateLeft(Node x) {\n        Node y = x.right;\n        x.right = y.left;\n        y.left = x;\n        return y;\n    }\n\n    public Node splay(Node root, int key) {\n        if (root == null || root.key == key) {\n            return root;\n        }\n        if (key < root.key) {\n            if (root.left == null) {\n                return root;\n            }\n            if (key < root.left.key) {\n                root.left.left = splay(root.left.left, key);\n                root = rotateRight(root);\n            } else if (key > root.left.key) {\n                root.left.right = splay(root.left.right, key);\n                if (root.left.right != null) {\n                    root.left = rotateLeft(root.left);\n                }\n            }\n            return root.left == null ? root : rotateRight(root);\n        } else {\n            if (root.right == null) {\n                return root;\n            }\n            if (key > root.right.key) {\n                root.right.right = splay(root.right.right, key);\n                root = rotateLeft(root);\n            } else if (key < root.right.key) {\n                root.right.left = splay(root.right.left, key);\n                if (root.right.left != null) {\n                    root.right = rotateRight(root.right);\n                }\n            }\n            return root.right == null ? root : rotateLeft(root);\n        }\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1735,7 +1783,10 @@
     "timeComplexity": "O(log n)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "public static class BTreeNode {\n    int[] keys;\n    BTreeNode[] children;\n    int keyCount;\n    boolean leaf;\n\n    public BTreeNode(int minDegree, boolean leaf) {\n        this.keys = new int[2 * minDegree - 1];\n        this.children = new BTreeNode[2 * minDegree];\n        this.leaf = leaf;\n    }\n\n    public BTreeNode search(int key) {\n        int i = 0;\n        while (i < keyCount && key > keys[i]) {\n            i++;\n        }\n        if (i < keyCount && keys[i] == key) {\n            return this;\n        }\n        return leaf ? null : children[i].search(key);\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1769,7 +1820,10 @@
     "timeComplexity": "O(V + E)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static void dfs(List<List<Integer>> adj, int u, boolean[] visited, List<Integer> order) {\n    visited[u] = true;\n    order.add(u);\n    for (int v : adj.get(u)) {\n        if (!visited[v]) {\n            dfs(adj, v, visited, order);\n        }\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1786,7 +1840,10 @@
     "timeComplexity": "O(V + E)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.Deque;\nimport java.util.List;\n\npublic static List<Integer> iterativeDfs(List<List<Integer>> adj, int start) {\n    boolean[] visited = new boolean[adj.size()];\n    List<Integer> order = new ArrayList<>();\n    Deque<Integer> stack = new ArrayDeque<>();\n    stack.push(start);\n    while (!stack.isEmpty()) {\n        int u = stack.pop();\n        if (visited[u]) {\n            continue;\n        }\n        visited[u] = true;\n        order.add(u);\n        List<Integer> neighbors = adj.get(u);\n        for (int i = neighbors.size() - 1; i >= 0; i--) {\n            int v = neighbors.get(i);\n            if (!visited[v]) {\n                stack.push(v);\n            }\n        }\n    }\n    return order;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -1803,7 +1860,10 @@
     "timeComplexity": "O((V + E) log V)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.Arrays;\nimport java.util.Comparator;\nimport java.util.List;\nimport java.util.PriorityQueue;\n\npublic static int[] dijkstra(List<List<int[]>> adj, int src) {\n    int[] dist = new int[adj.size()];\n    Arrays.fill(dist, Integer.MAX_VALUE);\n    dist[src] = 0;\n    PriorityQueue<int[]> pq = new PriorityQueue<>(Comparator.comparingInt(a -> a[1]));\n    pq.offer(new int[] {src, 0});\n    while (!pq.isEmpty()) {\n        int[] cur = pq.poll();\n        int u = cur[0], d = cur[1];\n        if (d > dist[u]) {\n            continue;\n        }\n        for (int[] edge : adj.get(u)) {\n            int v = edge[0], w = edge[1];\n            if (dist[u] + w < dist[v]) {\n                dist[v] = dist[u] + w;\n                pq.offer(new int[] {v, dist[v]});\n            }\n        }\n    }\n    return dist;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2075,7 +2135,10 @@
     "timeComplexity": "O(V + E)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.Deque;\nimport java.util.List;\n\npublic static List<Integer> dfsTopoSort(List<List<Integer>> adj) {\n    int n = adj.size();\n    boolean[] visited = new boolean[n];\n    Deque<Integer> stack = new ArrayDeque<>();\n    for (int i = 0; i < n; i++) {\n        if (!visited[i]) {\n            topoDfs(i, adj, visited, stack);\n        }\n    }\n    return new ArrayList<>(stack);\n}\n\nprivate static void topoDfs(int u, List<List<Integer>> adj, boolean[] visited, Deque<Integer> stack) {\n    visited[u] = true;\n    for (int v : adj.get(u)) {\n        if (!visited[v]) {\n            topoDfs(v, adj, visited, stack);\n        }\n    }\n    stack.push(u);\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2092,7 +2155,10 @@
     "timeComplexity": "O(V + E)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.List;\n\npublic static boolean hasDirectedCycle(List<List<Integer>> adj) {\n    int[] state = new int[adj.size()];\n    for (int i = 0; i < adj.size(); i++) {\n        if (state[i] == 0 && dfsCycle(i, adj, state)) {\n            return true;\n        }\n    }\n    return false;\n}\n\nprivate static boolean dfsCycle(int u, List<List<Integer>> adj, int[] state) {\n    state[u] = 1;\n    for (int v : adj.get(u)) {\n        if (state[v] == 1 || (state[v] == 0 && dfsCycle(v, adj, state))) {\n            return true;\n        }\n    }\n    state[u] = 2;\n    return false;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2109,7 +2175,10 @@
     "timeComplexity": "O(V + E)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.List;\n\npublic static boolean hasUndirectedCycle(List<List<Integer>> adj) {\n    boolean[] visited = new boolean[adj.size()];\n    for (int i = 0; i < adj.size(); i++) {\n        if (!visited[i] && dfs(i, -1, adj, visited)) {\n            return true;\n        }\n    }\n    return false;\n}\n\nprivate static boolean dfs(int u, int parent, List<List<Integer>> adj, boolean[] visited) {\n    visited[u] = true;\n    for (int v : adj.get(u)) {\n        if (!visited[v]) {\n            if (dfs(v, u, adj, visited)) {\n                return true;\n            }\n        } else if (v != parent) {\n            return true;\n        }\n    }\n    return false;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2126,7 +2195,10 @@
     "timeComplexity": "O(V + E)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.Arrays;\nimport java.util.List;\nimport java.util.Queue;\n\npublic static boolean isBipartite(List<List<Integer>> adj) {\n    int[] color = new int[adj.size()];\n    Arrays.fill(color, -1);\n    for (int start = 0; start < adj.size(); start++) {\n        if (color[start] != -1) {\n            continue;\n        }\n        Queue<Integer> queue = new ArrayDeque<>();\n        color[start] = 0;\n        queue.offer(start);\n        while (!queue.isEmpty()) {\n            int u = queue.poll();\n            for (int v : adj.get(u)) {\n                if (color[v] == -1) {\n                    color[v] = 1 - color[u];\n                    queue.offer(v);\n                } else if (color[v] == color[u]) {\n                    return false;\n                }\n            }\n        }\n    }\n    return true;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2143,7 +2215,10 @@
     "timeComplexity": "O(V + E)",
     "spaceComplexity": "O(V + E)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.Deque;\nimport java.util.List;\n\npublic static List<Integer> hierholzerDirected(List<Deque<Integer>> adj, int start) {\n    Deque<Integer> stack = new ArrayDeque<>();\n    List<Integer> circuit = new ArrayList<>();\n    stack.push(start);\n    while (!stack.isEmpty()) {\n        int u = stack.peek();\n        if (!adj.get(u).isEmpty()) {\n            stack.push(adj.get(u).pollFirst());\n        } else {\n            circuit.add(stack.pop());\n        }\n    }\n    Collections.reverse(circuit);\n    return circuit;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2160,7 +2235,10 @@
     "timeComplexity": "O(n!)",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.List;\n\npublic static boolean hasHamiltonianPath(List<List<Integer>> adj) {\n    int n = adj.size();\n    boolean[] visited = new boolean[n];\n    for (int start = 0; start < n; start++) {\n        visited[start] = true;\n        if (backtrack(start, 1, adj, visited)) {\n            return true;\n        }\n        visited[start] = false;\n    }\n    return false;\n}\n\nprivate static boolean backtrack(int u, int count, List<List<Integer>> adj, boolean[] visited) {\n    if (count == adj.size()) {\n        return true;\n    }\n    for (int v : adj.get(u)) {\n        if (!visited[v]) {\n            visited[v] = true;\n            if (backtrack(v, count + 1, adj, visited)) {\n                return true;\n            }\n            visited[v] = false;\n        }\n    }\n    return false;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2177,7 +2255,10 @@
     "timeComplexity": "O(E * maxFlow)",
     "spaceComplexity": "O(V^2)",
     "referenceJavaCode": "public static int fordFulkerson(int[][] capacity, int source, int sink) {\n    int n = capacity.length;\n    int[][] residual = new int[n][n];\n    for (int i = 0; i < n; i++) {\n        System.arraycopy(capacity[i], 0, residual[i], 0, n);\n    }\n    int maxFlow = 0;\n    while (true) {\n        boolean[] visited = new boolean[n];\n        int pushed = dfsAugment(residual, source, sink, Integer.MAX_VALUE, visited);\n        if (pushed == 0) {\n            break;\n        }\n        maxFlow += pushed;\n    }\n    return maxFlow;\n}\n\nprivate static int dfsAugment(int[][] residual, int u, int sink, int flow, boolean[] visited) {\n    if (u == sink) {\n        return flow;\n    }\n    visited[u] = true;\n    for (int v = 0; v < residual.length; v++) {\n        if (!visited[v] && residual[u][v] > 0) {\n            int pushed = dfsAugment(residual, v, sink, Math.min(flow, residual[u][v]), visited);\n            if (pushed > 0) {\n                residual[u][v] -= pushed;\n                residual[v][u] += pushed;\n                return pushed;\n            }\n        }\n    }\n    return 0;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2194,7 +2275,10 @@
     "timeComplexity": "O(V * E^2)",
     "spaceComplexity": "O(V^2)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.Arrays;\nimport java.util.Queue;\n\npublic static int edmondsKarp(int[][] capacity, int source, int sink) {\n    int n = capacity.length;\n    int[][] residual = new int[n][n];\n    for (int i = 0; i < n; i++) {\n        System.arraycopy(capacity[i], 0, residual[i], 0, n);\n    }\n    int[] parent = new int[n];\n    int maxFlow = 0;\n    while (bfsPath(residual, source, sink, parent)) {\n        int flow = Integer.MAX_VALUE;\n        for (int v = sink; v != source; v = parent[v]) {\n            flow = Math.min(flow, residual[parent[v]][v]);\n        }\n        for (int v = sink; v != source; v = parent[v]) {\n            int u = parent[v];\n            residual[u][v] -= flow;\n            residual[v][u] += flow;\n        }\n        maxFlow += flow;\n    }\n    return maxFlow;\n}\n\nprivate static boolean bfsPath(int[][] residual, int source, int sink, int[] parent) {\n    Arrays.fill(parent, -1);\n    parent[source] = source;\n    Queue<Integer> queue = new ArrayDeque<>();\n    queue.offer(source);\n    while (!queue.isEmpty()) {\n        int u = queue.poll();\n        for (int v = 0; v < residual.length; v++) {\n            if (parent[v] == -1 && residual[u][v] > 0) {\n                parent[v] = u;\n                if (v == sink) {\n                    return true;\n                }\n                queue.offer(v);\n            }\n        }\n    }\n    return false;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2211,7 +2295,10 @@
     "timeComplexity": "O(V^2 * E)",
     "spaceComplexity": "O(V + E)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.Arrays;\nimport java.util.List;\nimport java.util.Queue;\n\npublic static class Dinic {\n    static class Edge {\n        int to, rev, cap;\n        Edge(int to, int rev, int cap) {\n            this.to = to;\n            this.rev = rev;\n            this.cap = cap;\n        }\n    }\n\n    private final List<List<Edge>> graph;\n    private final int[] level;\n    private final int[] ptr;\n\n    public Dinic(int n) {\n        this.graph = new ArrayList<>(n);\n        for (int i = 0; i < n; i++) {\n            graph.add(new ArrayList<>());\n        }\n        this.level = new int[n];\n        this.ptr = new int[n];\n    }\n\n    public void addEdge(int u, int v, int cap) {\n        graph.get(u).add(new Edge(v, graph.get(v).size(), cap));\n        graph.get(v).add(new Edge(u, graph.get(u).size() - 1, 0));\n    }\n\n    public int maxFlow(int s, int t) {\n        int flow = 0;\n        while (bfs(s, t)) {\n            Arrays.fill(ptr, 0);\n            int pushed;\n            while ((pushed = dfs(s, t, Integer.MAX_VALUE)) > 0) {\n                flow += pushed;\n            }\n        }\n        return flow;\n    }\n\n    private boolean bfs(int s, int t) {\n        Arrays.fill(level, -1);\n        level[s] = 0;\n        Queue<Integer> q = new ArrayDeque<>();\n        q.offer(s);\n        while (!q.isEmpty()) {\n            int u = q.poll();\n            for (Edge e : graph.get(u)) {\n                if (e.cap > 0 && level[e.to] == -1) {\n                    level[e.to] = level[u] + 1;\n                    q.offer(e.to);\n                }\n            }\n        }\n        return level[t] != -1;\n    }\n\n    private int dfs(int u, int t, int pushed) {\n        if (pushed == 0 || u == t) {\n            return pushed;\n        }\n        for (; ptr[u] < graph.get(u).size(); ptr[u]++) {\n            Edge e = graph.get(u).get(ptr[u]);\n            if (level[e.to] == level[u] + 1 && e.cap > 0) {\n                int tr = dfs(e.to, t, Math.min(pushed, e.cap));\n                if (tr > 0) {\n                    e.cap -= tr;\n                    graph.get(e.to).get(e.rev).cap += tr;\n                    return tr;\n                }\n            }\n        }\n        return 0;\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2228,7 +2315,10 @@
     "timeComplexity": "O(V * E^2)",
     "spaceComplexity": "O(V^2)",
     "referenceJavaCode": "import java.util.ArrayDeque;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Queue;\n\npublic static List<int[]> minCutEdges(int[][] capacity, int source, int sink) {\n    int n = capacity.length;\n    int[][] residual = new int[n][n];\n    for (int i = 0; i < n; i++) {\n        System.arraycopy(capacity[i], 0, residual[i], 0, n);\n    }\n    int[] parent = new int[n];\n    while (bfsPath(residual, source, sink, parent)) {\n        int flow = Integer.MAX_VALUE;\n        for (int v = sink; v != source; v = parent[v]) {\n            flow = Math.min(flow, residual[parent[v]][v]);\n        }\n        for (int v = sink; v != source; v = parent[v]) {\n            residual[parent[v]][v] -= flow;\n            residual[v][parent[v]] += flow;\n        }\n    }\n    boolean[] reachable = new boolean[n];\n    Queue<Integer> q = new ArrayDeque<>();\n    reachable[source] = true;\n    q.offer(source);\n    while (!q.isEmpty()) {\n        int u = q.poll();\n        for (int v = 0; v < n; v++) {\n            if (!reachable[v] && residual[u][v] > 0) {\n                reachable[v] = true;\n                q.offer(v);\n            }\n        }\n    }\n    List<int[]> cut = new ArrayList<>();\n    for (int u = 0; u < n; u++) {\n        for (int v = 0; v < n; v++) {\n            if (reachable[u] && !reachable[v] && capacity[u][v] > 0) {\n                cut.add(new int[] {u, v});\n            }\n        }\n    }\n    return cut;\n}\n\nprivate static boolean bfsPath(int[][] residual, int source, int sink, int[] parent) {\n    int n = residual.length;\n    boolean[] visited = new boolean[n];\n    Queue<Integer> q = new ArrayDeque<>();\n    q.offer(source);\n    visited[source] = true;\n    parent[source] = -1;\n    while (!q.isEmpty()) {\n        int u = q.poll();\n        for (int v = 0; v < n; v++) {\n            if (!visited[v] && residual[u][v] > 0) {\n                visited[v] = true;\n                parent[v] = u;\n                if (v == sink) {\n                    return true;\n                }\n                q.offer(v);\n            }\n        }\n    }\n    return false;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2245,7 +2335,10 @@
     "timeComplexity": "O(m^V) worst",
     "spaceComplexity": "O(V)",
     "referenceJavaCode": "import java.util.List;\n\npublic static boolean canColorGraph(List<List<Integer>> adj, int m) {\n    int[] colors = new int[adj.size()];\n    return solveColoring(0, adj, colors, m);\n}\n\nprivate static boolean solveColoring(int u, List<List<Integer>> adj, int[] colors, int m) {\n    if (u == adj.size()) {\n        return true;\n    }\n    for (int c = 1; c <= m; c++) {\n        if (isSafeColor(u, c, adj, colors)) {\n            colors[u] = c;\n            if (solveColoring(u + 1, adj, colors, m)) {\n                return true;\n            }\n            colors[u] = 0;\n        }\n    }\n    return false;\n}\n\nprivate static boolean isSafeColor(int u, int c, List<List<Integer>> adj, int[] colors) {\n    for (int v : adj.get(u)) {\n        if (colors[v] == c) {\n            return false;\n        }\n    }\n    return true;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2281,7 +2374,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static int climbStairs(int n) {\n    if (n <= 2) {\n        return n;\n    }\n    int prev2 = 1, prev1 = 2;\n    for (int i = 3; i <= n; i++) {\n        int curr = prev1 + prev2;\n        prev2 = prev1;\n        prev1 = curr;\n    }\n    return prev1;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2298,7 +2394,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static int rob(int[] nums) {\n    int prev2 = 0, prev1 = 0;\n    for (int val : nums) {\n        int next = Math.max(prev1, prev2 + val);\n        prev2 = prev1;\n        prev1 = next;\n    }\n    return prev1;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2594,7 +2693,10 @@
     "timeComplexity": "O(m * n)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "import java.util.Arrays;\n\npublic static int uniquePaths(int m, int n) {\n    int[] dp = new int[n];\n    Arrays.fill(dp, 1);\n    for (int r = 1; r < m; r++) {\n        for (int c = 1; c < n; c++) {\n            dp[c] += dp[c - 1];\n        }\n    }\n    return dp[n - 1];\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2611,7 +2713,10 @@
     "timeComplexity": "O(m * n)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "public static int minPathSum(int[][] grid) {\n    int m = grid.length, n = grid[0].length;\n    int[] dp = new int[n];\n    dp[0] = grid[0][0];\n    for (int c = 1; c < n; c++) {\n        dp[c] = dp[c - 1] + grid[0][c];\n    }\n    for (int r = 1; r < m; r++) {\n        dp[0] += grid[r][0];\n        for (int c = 1; c < n; c++) {\n            dp[c] = grid[r][c] + Math.min(dp[c], dp[c - 1]);\n        }\n    }\n    return dp[n - 1];\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2628,7 +2733,10 @@
     "timeComplexity": "O(n^3)",
     "spaceComplexity": "O(n^2)",
     "referenceJavaCode": "public static int burstBalloons(int[] nums) {\n    int n = nums.length;\n    int[] arr = new int[n + 2];\n    arr[0] = arr[n + 1] = 1;\n    System.arraycopy(nums, 0, arr, 1, n);\n    int[][] dp = new int[n + 2][n + 2];\n    for (int len = 2; len < n + 2; len++) {\n        for (int left = 0; left + len < n + 2; left++) {\n            int right = left + len;\n            for (int k = left + 1; k < right; k++) {\n                int gain = arr[left] * arr[k] * arr[right] + dp[left][k] + dp[k][right];\n                dp[left][right] = Math.max(dp[left][right], gain);\n            }\n        }\n    }\n    return dp[0][n + 1];\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2645,7 +2753,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(h)",
     "referenceJavaCode": "public static int robBinaryTree(TreeNode root) {\n    int[] res = dfsRob(root);\n    return Math.max(res[0], res[1]);\n}\n\nprivate static int[] dfsRob(TreeNode node) {\n    if (node == null) {\n        return new int[] {0, 0};\n    }\n    int[] left = dfsRob(node.left);\n    int[] right = dfsRob(node.right);\n    int skip = Math.max(left[0], left[1]) + Math.max(right[0], right[1]);\n    int take = node.val + left[0] + right[0];\n    return new int[] {skip, take};\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2662,7 +2773,10 @@
     "timeComplexity": "O(digits * state)",
     "spaceComplexity": "O(digits * state)",
     "referenceJavaCode": "import java.util.Arrays;\n\npublic static int countNumbersWithoutAdjacentOnes(int n) {\n    String bin = Integer.toBinaryString(n);\n    int[][] memo = new int[bin.length()][2];\n    for (int[] row : memo) {\n        Arrays.fill(row, -1);\n    }\n    return solve(0, 0, true, bin, memo);\n}\n\nprivate static int solve(int pos, int prevOne, boolean tight, String s, int[][] memo) {\n    if (pos == s.length()) {\n        return 1;\n    }\n    if (!tight && memo[pos][prevOne] != -1) {\n        return memo[pos][prevOne];\n    }\n    int limit = tight ? s.charAt(pos) - '0' : 1;\n    int ways = 0;\n    for (int bit = 0; bit <= limit; bit++) {\n        if (prevOne == 1 && bit == 1) {\n            continue;\n        }\n        ways += solve(pos + 1, bit, tight && bit == limit, s, memo);\n    }\n    if (!tight) {\n        memo[pos][prevOne] = ways;\n    }\n    return ways;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2679,7 +2793,10 @@
     "timeComplexity": "O(n^2 * 2^n)",
     "spaceComplexity": "O(n * 2^n)",
     "referenceJavaCode": "import java.util.Arrays;\n\npublic static int tspMinCost(int[][] dist) {\n    int n = dist.length;\n    int full = (1 << n) - 1;\n    int inf = Integer.MAX_VALUE / 4;\n    int[][] dp = new int[1 << n][n];\n    for (int[] row : dp) {\n        Arrays.fill(row, inf);\n    }\n    dp[1][0] = 0;\n    for (int mask = 1; mask <= full; mask++) {\n        for (int u = 0; u < n; u++) {\n            if ((mask & (1 << u)) == 0 || dp[mask][u] >= inf) {\n                continue;\n            }\n            for (int v = 0; v < n; v++) {\n                if ((mask & (1 << v)) == 0) {\n                    int nextMask = mask | (1 << v);\n                    dp[nextMask][v] = Math.min(dp[nextMask][v], dp[mask][u] + dist[u][v]);\n                }\n            }\n        }\n    }\n    int ans = inf;\n    for (int u = 0; u < n; u++) {\n        ans = Math.min(ans, dp[full][u] + dist[u][0]);\n    }\n    return ans;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2696,7 +2813,10 @@
     "timeComplexity": "O(cols * 2^rows)",
     "spaceComplexity": "O(2^rows)",
     "referenceJavaCode": "public static long countDominoTilings(int rows, int cols) {\n    int states = 1 << rows;\n    long[] dp = new long[states];\n    dp[0] = 1;\n    for (int c = 0; c < cols; c++) {\n        long[] next = new long[states];\n        for (int mask = 0; mask < states; mask++) {\n            if (dp[mask] > 0) {\n                fillColumn(0, mask, 0, rows, dp[mask], next);\n            }\n        }\n        dp = next;\n    }\n    return dp[0];\n}\n\nprivate static void fillColumn(int r, int currMask, int nextMask, int rows, long ways, long[] next) {\n    if (r == rows) {\n        next[nextMask] += ways;\n        return;\n    }\n    if ((currMask & (1 << r)) != 0) {\n        fillColumn(r + 1, currMask, nextMask, rows, ways, next);\n        return;\n    }\n    fillColumn(r + 1, currMask, nextMask | (1 << r), rows, ways, next);\n    if (r + 1 < rows && (currMask & (1 << (r + 1))) == 0) {\n        fillColumn(r + 2, currMask, nextMask, rows, ways, next);\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2713,7 +2833,10 @@
     "timeComplexity": "O(n^2)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "public static long catalanDp(int n) {\n    long[] dp = new long[n + 1];\n    dp[0] = 1;\n    for (int i = 1; i <= n; i++) {\n        for (int j = 0; j < i; j++) {\n            dp[i] += dp[j] * dp[i - 1 - j];\n        }\n    }\n    return dp[n];\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2730,7 +2853,10 @@
     "timeComplexity": "O(n^2)",
     "spaceComplexity": "O(n^2)",
     "referenceJavaCode": "public static int minPalindromeCuts(String s) {\n    int n = s.length();\n    boolean[][] isPal = new boolean[n][n];\n    int[] cuts = new int[n];\n    for (int end = 0; end < n; end++) {\n        int minCuts = end;\n        for (int start = 0; start <= end; start++) {\n            if (s.charAt(start) == s.charAt(end) && (end - start <= 2 || isPal[start + 1][end - 1])) {\n                isPal[start][end] = true;\n                minCuts = (start == 0) ? 0 : Math.min(minCuts, cuts[start - 1] + 1);\n            }\n        }\n        cuts[end] = minCuts;\n    }\n    return n == 0 ? 0 : cuts[n - 1];\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2764,7 +2890,10 @@
     "timeComplexity": "O(n log n)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "import java.util.Arrays;\n\npublic static double fractionalKnapsack(int[] weights, int[] values, int capacity) {\n    record Item(int weight, int value) {}\n    Item[] items = new Item[weights.length];\n    for (int i = 0; i < weights.length; i++) {\n        items[i] = new Item(weights[i], values[i]);\n    }\n    Arrays.sort(items, (a, b) -> Double.compare((double) b.value() / b.weight(), (double) a.value() / a.weight()));\n    double total = 0.0;\n    int rem = capacity;\n    for (Item item : items) {\n        int take = Math.min(rem, item.weight());\n        total += take * ((double) item.value() / item.weight());\n        rem -= take;\n        if (rem == 0) {\n            break;\n        }\n    }\n    return total;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2781,7 +2910,10 @@
     "timeComplexity": "O(n log n)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "import java.util.Comparator;\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.PriorityQueue;\n\nstatic class HuffmanNode {\n    final char ch;\n    final int freq;\n    final HuffmanNode left, right;\n\n    HuffmanNode(char ch, int freq, HuffmanNode left, HuffmanNode right) {\n        this.ch = ch;\n        this.freq = freq;\n        this.left = left;\n        this.right = right;\n    }\n}\n\npublic static Map<Character, String> buildHuffmanCodes(Map<Character, Integer> freqs) {\n    PriorityQueue<HuffmanNode> pq = new PriorityQueue<>(Comparator.comparingInt(n -> n.freq));\n    for (var e : freqs.entrySet()) {\n        pq.offer(new HuffmanNode(e.getKey(), e.getValue(), null, null));\n    }\n    while (pq.size() > 1) {\n        HuffmanNode a = pq.poll(), b = pq.poll();\n        pq.offer(new HuffmanNode('\\0', a.freq + b.freq, a, b));\n    }\n    Map<Character, String> codes = new HashMap<>();\n    if (!pq.isEmpty()) {\n        assignCodes(pq.peek(), \"\", codes);\n    }\n    return codes;\n}\n\nprivate static void assignCodes(HuffmanNode node, String prefix, Map<Character, String> codes) {\n    if (node.left == null && node.right == null) {\n        codes.put(node.ch, prefix.isEmpty() ? \"0\" : prefix);\n        return;\n    }\n    assignCodes(node.left, prefix + \"0\", codes);\n    assignCodes(node.right, prefix + \"1\", codes);\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2798,7 +2930,10 @@
     "timeComplexity": "O(n log n + n * maxDeadline)",
     "spaceComplexity": "O(maxDeadline)",
     "referenceJavaCode": "import java.util.Arrays;\n\npublic static int maxJobProfit(int[][] jobs) {\n    // Each job: {deadline, profit}\n    Arrays.sort(jobs, (a, b) -> Integer.compare(b[1], a[1]));\n    int maxDeadline = 0;\n    for (int[] job : jobs) {\n        maxDeadline = Math.max(maxDeadline, job[0]);\n    }\n    boolean[] occupied = new boolean[maxDeadline + 1];\n    int totalProfit = 0;\n    for (int[] job : jobs) {\n        for (int slot = job[0]; slot >= 1; slot--) {\n            if (!occupied[slot]) {\n                occupied[slot] = true;\n                totalProfit += job[1];\n                break;\n            }\n        }\n    }\n    return totalProfit;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2968,7 +3103,10 @@
     "timeComplexity": "O(9^m) worst",
     "spaceComplexity": "O(m)",
     "referenceJavaCode": "public static boolean solveSudoku(char[][] board) {\n    for (int r = 0; r < 9; r++) {\n        for (int c = 0; c < 9; c++) {\n            if (board[r][c] == '.') {\n                for (char d = '1'; d <= '9'; d++) {\n                    if (isValidPlacement(board, r, c, d)) {\n                        board[r][c] = d;\n                        if (solveSudoku(board)) {\n                            return true;\n                        }\n                        board[r][c] = '.';\n                    }\n                }\n                return false;\n            }\n        }\n    }\n    return true;\n}\n\nprivate static boolean isValidPlacement(char[][] board, int row, int col, char d) {\n    for (int i = 0; i < 9; i++) {\n        if (board[row][i] == d || board[i][col] == d\n                || board[3 * (row / 3) + i / 3][3 * (col / 3) + i % 3] == d) {\n            return false;\n        }\n    }\n    return true;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -2985,7 +3123,10 @@
     "timeComplexity": "O(4^(n^2))",
     "spaceComplexity": "O(n^2)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<String> findMazePaths(int[][] maze) {\n    List<String> paths = new ArrayList<>();\n    int n = maze.length;\n    if (n == 0 || maze[0][0] == 0) {\n        return paths;\n    }\n    boolean[][] visited = new boolean[n][n];\n    dfsMaze(0, 0, maze, visited, new StringBuilder(), paths);\n    return paths;\n}\n\nprivate static void dfsMaze(\n        int r, int c, int[][] maze, boolean[][] visited, StringBuilder path, List<String> paths) {\n    int n = maze.length;\n    if (r == n - 1 && c == n - 1) {\n        paths.add(path.toString());\n        return;\n    }\n    int[] dr = {1, 0, 0, -1};\n    int[] dc = {0, -1, 1, 0};\n    char[] dir = {'D', 'L', 'R', 'U'};\n    visited[r][c] = true;\n    for (int k = 0; k < 4; k++) {\n        int nr = r + dr[k], nc = c + dc[k];\n        if (nr >= 0 && nr < n && nc >= 0 && nc < n && maze[nr][nc] == 1 && !visited[nr][nc]) {\n            path.append(dir[k]);\n            dfsMaze(nr, nc, maze, visited, path, paths);\n            path.deleteCharAt(path.length() - 1);\n        }\n    }\n    visited[r][c] = false;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3002,7 +3143,10 @@
     "timeComplexity": "O(n * n!)",
     "spaceComplexity": "O(n)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<List<Integer>> permute(int[] nums) {\n    List<List<Integer>> res = new ArrayList<>();\n    backtrackPermute(nums, new boolean[nums.length], new ArrayList<>(), res);\n    return res;\n}\n\nprivate static void backtrackPermute(\n        int[] nums, boolean[] used, List<Integer> curr, List<List<Integer>> res) {\n    if (curr.size() == nums.length) {\n        res.add(new ArrayList<>(curr));\n        return;\n    }\n    for (int i = 0; i < nums.length; i++) {\n        if (used[i]) {\n            continue;\n        }\n        used[i] = true;\n        curr.add(nums[i]);\n        backtrackPermute(nums, used, curr, res);\n        curr.remove(curr.size() - 1);\n        used[i] = false;\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3172,7 +3316,10 @@
     "timeComplexity": "O(1)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static int setBit(int n, int k) {\n    return n | (1 << k);\n}\n\npublic static int clearBit(int n, int k) {\n    return n & ~(1 << k);\n}\n\npublic static int toggleBit(int n, int k) {\n    return n ^ (1 << k);\n}\n\npublic static boolean isBitSet(int n, int k) {\n    return (n & (1 << k)) != 0;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3189,7 +3336,10 @@
     "timeComplexity": "O(set bits)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static int countSetBits(int n) {\n    int count = 0;\n    while (n != 0) {\n        n &= (n - 1);\n        count++;\n    }\n    return count;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3206,7 +3356,10 @@
     "timeComplexity": "O(1) query",
     "spaceComplexity": "O(256)",
     "referenceJavaCode": "public static int countSetBitsLookup(int n) {\n    int[] table = new int[256];\n    for (int i = 1; i < 256; i++) {\n        table[i] = (i & 1) + table[i >> 1];\n    }\n    return table[n & 0xFF]\n            + table[(n >>> 8) & 0xFF]\n            + table[(n >>> 16) & 0xFF]\n            + table[(n >>> 24) & 0xFF];\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3376,7 +3529,10 @@
     "timeComplexity": "O(log(min(a, b)))",
     "spaceComplexity": "O(log(min(a, b)))",
     "referenceJavaCode": "public static long[] extendedGcd(long a, long b) {\n    if (b == 0) {\n        return new long[] {a, 1, 0};\n    }\n    long[] next = extendedGcd(b, a % b);\n    long g = next[0];\n    long x = next[2];\n    long y = next[1] - (a / b) * next[2];\n    return new long[] {g, x, y};\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3393,7 +3549,10 @@
     "timeComplexity": "O(log(min(a, b)))",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static long lcm(long a, long b) {\n    if (a == 0 || b == 0) {\n        return 0;\n    }\n    long x = Math.abs(a), y = Math.abs(b);\n    long g = x;\n    long t = y;\n    while (t != 0) {\n        long rem = g % t;\n        g = t;\n        t = rem;\n    }\n    return (x / g) * y;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3633,7 +3792,10 @@
     "timeComplexity": "O(n * h)",
     "spaceComplexity": "O(h)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\n\npublic static List<int[]> jarvisMarch(int[][] points) {\n    int n = points.length;\n    if (n < 3) {\n        return List.of(points);\n    }\n    int leftmost = 0;\n    for (int i = 1; i < n; i++) {\n        if (points[i][0] < points[leftmost][0]) {\n            leftmost = i;\n        }\n    }\n    List<int[]> hull = new ArrayList<>();\n    int p = leftmost;\n    do {\n        hull.add(points[p]);\n        int q = (p + 1) % n;\n        for (int r = 0; r < n; r++) {\n            long orientation = (long) (points[q][0] - points[p][0]) * (points[r][1] - points[p][1])\n                    - (long) (points[q][1] - points[p][1]) * (points[r][0] - points[p][0]);\n            if (orientation < 0) {\n                q = r;\n            }\n        }\n        p = q;\n    } while (p != leftmost);\n    return hull;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3650,7 +3812,10 @@
     "timeComplexity": "O(1)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static boolean segmentsIntersect(int[] a, int[] b, int[] c, int[] d) {\n    int o1 = orientation(a, b, c);\n    int o2 = orientation(a, b, d);\n    int o3 = orientation(c, d, a);\n    int o4 = orientation(c, d, b);\n    if (o1 != o2 && o3 != o4) {\n        return true;\n    }\n    return (o1 == 0 && onSegment(a, c, b))\n            || (o2 == 0 && onSegment(a, d, b))\n            || (o3 == 0 && onSegment(c, a, d))\n            || (o4 == 0 && onSegment(c, b, d));\n}\n\nprivate static int orientation(int[] p, int[] q, int[] r) {\n    long val = (long) (q[1] - p[1]) * (r[0] - q[0]) - (long) (q[0] - p[0]) * (r[1] - q[1]);\n    return Long.compare(val, 0);\n}\n\nprivate static boolean onSegment(int[] p, int[] q, int[] r) {\n    return q[0] <= Math.max(p[0], r[0]) && q[0] >= Math.min(p[0], r[0])\n            && q[1] <= Math.max(p[1], r[1]) && q[1] >= Math.min(p[1], r[1]);\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3667,7 +3832,10 @@
     "timeComplexity": "O(n)",
     "spaceComplexity": "O(1)",
     "referenceJavaCode": "public static boolean isPointInPolygon(double px, double py, double[][] polygon) {\n    boolean inside = false;\n    int n = polygon.length;\n    for (int i = 0, j = n - 1; i < n; j = i++) {\n        double xi = polygon[i][0], yi = polygon[i][1];\n        double xj = polygon[j][0], yj = polygon[j][1];\n        boolean crossesY = (yi > py) != (yj > py);\n        if (crossesY) {\n            double intersectX = (xj - xi) * (py - yi) / (yj - yi) + xi;\n            if (px < intersectX) {\n                inside = !inside;\n            }\n        }\n    }\n    return inside;\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3735,7 +3903,10 @@
     "timeComplexity": "O(tasks / threads)",
     "spaceComplexity": "O(threads + queue)",
     "referenceJavaCode": "import java.util.ArrayList;\nimport java.util.List;\nimport java.util.concurrent.ExecutionException;\nimport java.util.concurrent.ExecutorService;\nimport java.util.concurrent.Executors;\nimport java.util.concurrent.Future;\n\npublic static int sumWithThreadPool(int tasks) throws InterruptedException, ExecutionException {\n    try (ExecutorService pool = Executors.newFixedThreadPool(4)) {\n        List<Future<Integer>> futures = new ArrayList<>();\n        for (int i = 1; i <= tasks; i++) {\n            final int id = i;\n            futures.add(pool.submit(() -> id * id));\n        }\n        int total = 0;\n        for (Future<Integer> future : futures) {\n            total += future.get();\n        }\n        return total;\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3752,7 +3923,10 @@
     "timeComplexity": "O(n / cores) parallel",
     "spaceComplexity": "O(log n)",
     "referenceJavaCode": "import java.util.concurrent.ForkJoinPool;\nimport java.util.concurrent.RecursiveTask;\n\npublic static class ParallelSumTask extends RecursiveTask<Long> {\n    private static final int THRESHOLD = 1024;\n    private final int[] arr;\n    private final int start, end;\n\n    public ParallelSumTask(int[] arr, int start, int end) {\n        this.arr = arr;\n        this.start = start;\n        this.end = end;\n    }\n\n    @Override\n    protected Long compute() {\n        if (end - start <= THRESHOLD) {\n            long sum = 0;\n            for (int i = start; i < end; i++) {\n                sum += arr[i];\n            }\n            return sum;\n        }\n        int mid = start + (end - start) / 2;\n        ParallelSumTask left = new ParallelSumTask(arr, start, mid);\n        ParallelSumTask right = new ParallelSumTask(arr, mid, end);\n        left.fork();\n        return right.compute() + left.join();\n    }\n\n    public static long parallelSum(int[] arr) {\n        return ForkJoinPool.commonPool().invoke(new ParallelSumTask(arr, 0, arr.length));\n    }\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,
@@ -3769,7 +3943,10 @@
     "timeComplexity": "O(critical path)",
     "spaceComplexity": "O(stages)",
     "referenceJavaCode": "import java.util.concurrent.CompletableFuture;\n\npublic static String fetchCombinedAsync() {\n    CompletableFuture<String> userFuture = CompletableFuture.supplyAsync(() -> \"User:Alice\");\n    CompletableFuture<Integer> scoreFuture = CompletableFuture.supplyAsync(() -> 98);\n    return userFuture\n            .thenCombine(scoreFuture, (user, score) -> user + \" | Score=\" + score)\n            .exceptionally(ex -> \"Fallback: \" + ex.getMessage())\n            .join();\n}",
-    "defaultInput": {},
+    "defaultInput": {
+      "textInput": "ababcabcabababd",
+      "patternInput": "ababd"
+    },
     "maxInputSize": 30,
     "isDsLab": false,
     "stable": null,

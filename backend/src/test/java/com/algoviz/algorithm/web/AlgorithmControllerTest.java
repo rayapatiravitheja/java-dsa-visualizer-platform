@@ -153,12 +153,12 @@ class AlgorithmControllerTest {
     void generateTraceReturns422ForReferenceOnlyAlgorithm() throws Exception {
         when(jwtService.parseAccessToken("jwt"))
                 .thenReturn(Optional.of(new AuthPrincipal(UUID.randomUUID(), "ada", "STUDENT")));
-        when(algorithmService.generateTrace(eq("kmp-pattern-matching"), any()))
+        when(algorithmService.generateTrace(eq("tim-sort"), any()))
                 .thenThrow(ApiException.unprocessable(
                         "TRACE_NOT_SUPPORTED",
-                        "Interactive step trace is not yet available for kmp-pattern-matching; use Java Sandbox or Reference view."));
+                        "Interactive step trace is not yet available for tim-sort; use Java Sandbox or Reference view."));
 
-        mockMvc.perform(post("/api/v1/algorithms/kmp-pattern-matching/trace")
+        mockMvc.perform(post("/api/v1/algorithms/tim-sort/trace")
                         .header("Authorization", "Bearer jwt")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
