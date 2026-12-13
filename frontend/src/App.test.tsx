@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App, AppRoutes } from '@/App';
@@ -84,6 +84,12 @@ describe('App routing and landing shell', () => {
       if (url.includes('/api/v1/analytics/me/recommendations')) {
         return new Response(JSON.stringify([]), { status: 200 });
       }
+      if (url.includes('/api/v1/courses')) {
+        return new Response(
+          JSON.stringify({ items: [], page: 0, size: 24, totalItems: 0, totalPages: 0 }),
+          { status: 200 },
+        );
+      }
       return new Response('{}', { status: 200 });
     });
 
@@ -100,5 +106,17 @@ describe('App routing and landing shell', () => {
     );
 
     expect(await screen.findByText(/Welcome back, Ada Lovelace/i)).toBeInTheDocument();
+
+    const navChrome = screen.getByLabelText(/Workspace navigation/i);
+    const tutorButton = screen.getByRole('button', { name: /AI Tutor/i });
+    expect(navChrome).toBeInTheDocument();
+    expect(tutorButton).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: /Courses & Lessons/i }));
+
+    expect(screen.getByLabelText(/Workspace navigation/i)).toBe(navChrome);
+    expect(screen.getByRole('button', { name: /AI Tutor/i })).toBe(tutorButton);
+    expect(await screen.findByRole('heading', { name: /Java DSA Courses/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Workspace navigation/i)).toBe(navChrome);
   });
 });

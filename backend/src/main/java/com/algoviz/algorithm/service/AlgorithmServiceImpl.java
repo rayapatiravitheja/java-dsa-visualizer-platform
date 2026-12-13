@@ -298,15 +298,14 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
 
     String buildTraceCacheKey(String slug, TraceRequest request) {
         try {
+            TraceRequest effective = request != null ? request : new TraceRequest(null, null, null);
             Map<String, Object> canonical = new LinkedHashMap<>();
-            if (request != null) {
-                canonical.put("arrayInput", request.arrayInput());
-                canonical.put("targetValue", request.targetValue());
-                canonical.put("graphInput", canonicalizeValue(request.graphInput()));
-                canonical.put("textInput", request.textInput());
-                canonical.put("patternInput", request.patternInput());
-                canonical.put("valuesInput", request.valuesInput());
-            }
+            canonical.put("arrayInput", effective.arrayInput());
+            canonical.put("targetValue", effective.targetValue());
+            canonical.put("graphInput", canonicalizeValue(effective.graphInput()));
+            canonical.put("textInput", effective.textInput());
+            canonical.put("patternInput", effective.patternInput());
+            canonical.put("valuesInput", effective.valuesInput());
             String payload = objectMapper.writeValueAsString(canonical);
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(payload.getBytes(StandardCharsets.UTF_8));
             return "viz:trace:" + slug + ":" + HexFormat.of().formatHex(digest);
@@ -321,7 +320,7 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
             map.entrySet().stream()
                     .sorted(Map.Entry.comparingByKey(Comparator.nullsFirst(Comparator.comparing(String::valueOf))))
                     .forEach(entry -> sorted.put(
-                            entry.getKey() == null ? null : String.valueOf(entry.getKey()),
+                            entry.getKey() == null ? "null" : String.valueOf(entry.getKey()),
                             canonicalizeValue(entry.getValue())));
             return sorted;
         }

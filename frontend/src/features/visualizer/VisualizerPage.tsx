@@ -379,7 +379,9 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
       const maxTextLen = detail?.maxInputSize ?? (isDpStringInput ? 12 : 64);
       const maxPatternLen = isDpStringInput ? (detail?.maxInputSize ?? 12) : 32;
       if (trimmedText.length === 0 || trimmedPattern.length === 0) {
-        setError('Both text and pattern inputs must be non-empty.');
+        setError(
+          `Both ${isDpStringInput ? 'String A and String B' : 'text and pattern'} inputs must be non-empty.`,
+        );
         return;
       }
       if (trimmedText.length > maxTextLen) {
@@ -482,17 +484,23 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
 
     const needsTargetParam = hasTargetDefault || detail?.category === 'SEARCHING';
     let targetNum: number | undefined;
-    if (needsTargetParam && targetValueText.trim() !== '') {
-      const parsedTarget = Number(targetValueText);
-      if (!Number.isInteger(parsedTarget)) {
-        setError(`${getTargetValueLabel(selectedSlug)} must be an integer.`);
+    if (needsTargetParam) {
+      if (selectedSlug === 'zero-one-knapsack' && targetValueText.trim() === '') {
+        setError('Enter a non-negative Capacity W between 0 and 15.');
         return;
       }
-      if (selectedSlug === 'zero-one-knapsack' && (parsedTarget < 0 || parsedTarget > 15)) {
-        setError('Capacity W must be an integer between 0 and 15.');
-        return;
+      if (targetValueText.trim() !== '') {
+        const parsedTarget = Number(targetValueText);
+        if (!Number.isInteger(parsedTarget)) {
+          setError(`${getTargetValueLabel(selectedSlug)} must be an integer.`);
+          return;
+        }
+        if (selectedSlug === 'zero-one-knapsack' && (parsedTarget < 0 || parsedTarget > 15)) {
+          setError('Capacity W must be an integer between 0 and 15.');
+          return;
+        }
+        targetNum = parsedTarget;
       }
-      targetNum = parsedTarget;
     }
 
     try {
@@ -949,6 +957,7 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
                         type="number"
                         value={targetValueText}
                         onChange={(e) => setTargetValueText(e.target.value)}
+                        helperText={selectedSlug === 'zero-one-knapsack' ? '0–15' : undefined}
                       />
                     </div>
                   ) : null}

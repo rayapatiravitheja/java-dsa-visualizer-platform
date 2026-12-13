@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -41,6 +41,18 @@ const STUDENT_LINKS: NavItem[] = [
   { to: '/challenges', label: 'Coding Challenges', icon: Trophy },
   { to: '/analytics', label: 'Mastery Analytics', icon: BarChart3 },
 ];
+
+export function RouteLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading workspace"
+      className="flex min-h-[240px] items-center justify-center p-6 text-sm text-[var(--muted-foreground)]"
+    >
+      Loading workspace...
+    </div>
+  );
+}
 
 export function AppShell({ tutorDrawer }: { tutorDrawer?: ReactNode }) {
   const { user, logout } = useAuth();
@@ -214,7 +226,9 @@ export function AppShell({ tutorDrawer }: { tutorDrawer?: ReactNode }) {
         </aside>
 
         <main className="min-w-0 flex-1 p-4 sm:p-6">
-          <Outlet />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

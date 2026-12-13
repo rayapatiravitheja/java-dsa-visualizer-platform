@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AiTutorProvider } from '@/features/ai-tutor/AiTutorContext';
 import { AiTutorDrawer } from '@/features/ai-tutor/AiTutorDrawer';
@@ -59,69 +59,55 @@ const VisualizerPage = lazy(() =>
   import('@/features/visualizer/VisualizerPage').then((m) => ({ default: m.VisualizerPage })),
 );
 
-function RouteLoadingFallback() {
-  return (
-    <div
-      role="status"
-      aria-label="Loading workspace"
-      className="flex min-h-[240px] items-center justify-center p-6 text-sm text-[var(--muted-foreground)]"
-    >
-      Loading workspace...
-    </div>
-  );
-}
-
 export function AppRoutes() {
   return (
-    <Suspense fallback={<RouteLoadingFallback />}>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+
+      <Route
+        element={
+          <ProtectedRoute>
+            <AppShell tutorDrawer={<AiTutorDrawer />} />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/dashboard" element={<StudentDashboardPage />} />
+        <Route path="/courses" element={<CoursesCatalogPage />} />
+        <Route path="/courses/:slug" element={<CourseDetailPage />} />
+        <Route path="/lessons/:slug" element={<LessonViewerPage />} />
+        <Route path="/visualizer" element={<VisualizerPage />} />
+        <Route path="/visualizer/:slug" element={<VisualizerPage />} />
+        <Route path="/ds-lab" element={<VisualizerPage dsLabDefault />} />
+        <Route path="/sandbox" element={<JavaSandboxPage />} />
+        <Route path="/challenges" element={<ChallengesCatalogPage />} />
+        <Route path="/challenges/:slug" element={<ChallengeWorkspacePage />} />
+        <Route path="/assessments/:slug" element={<AssessmentPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
+        <Route path="/settings/profile" element={<ProfileSettingsPage />} />
 
         <Route
+          path="/instructor"
           element={
-            <ProtectedRoute>
-              <AppShell tutorDrawer={<AiTutorDrawer />} />
-            </ProtectedRoute>
+            <RoleGuard allowedRoles={['INSTRUCTOR', 'ADMIN']}>
+              <InstructorStudioPage />
+            </RoleGuard>
           }
-        >
-          <Route path="/dashboard" element={<StudentDashboardPage />} />
-          <Route path="/courses" element={<CoursesCatalogPage />} />
-          <Route path="/courses/:slug" element={<CourseDetailPage />} />
-          <Route path="/lessons/:slug" element={<LessonViewerPage />} />
-          <Route path="/visualizer" element={<VisualizerPage />} />
-          <Route path="/visualizer/:slug" element={<VisualizerPage />} />
-          <Route path="/ds-lab" element={<VisualizerPage dsLabDefault />} />
-          <Route path="/sandbox" element={<JavaSandboxPage />} />
-          <Route path="/challenges" element={<ChallengesCatalogPage />} />
-          <Route path="/challenges/:slug" element={<ChallengeWorkspacePage />} />
-          <Route path="/assessments/:slug" element={<AssessmentPage />} />
-          <Route path="/analytics" element={<AnalyticsPage />} />
-          <Route path="/settings/profile" element={<ProfileSettingsPage />} />
+        />
+        <Route
+          path="/admin"
+          element={
+            <RoleGuard allowedRoles={['ADMIN']}>
+              <AdminConsolePage />
+            </RoleGuard>
+          }
+        />
+      </Route>
 
-          <Route
-            path="/instructor"
-            element={
-              <RoleGuard allowedRoles={['INSTRUCTOR', 'ADMIN']}>
-                <InstructorStudioPage />
-              </RoleGuard>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              <RoleGuard allowedRoles={['ADMIN']}>
-                <AdminConsolePage />
-              </RoleGuard>
-            }
-          />
-        </Route>
-
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

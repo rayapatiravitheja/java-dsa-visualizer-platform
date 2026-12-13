@@ -1239,6 +1239,13 @@ describe('VisualizerPage Step 13 Engine', () => {
     expect(screen.getByLabelText(/Weights \(comma-separated\)/i)).toHaveValue('1, 3');
     expect(screen.getByLabelText(/Values \(comma-separated\)/i)).toHaveValue('2, 5');
     expect(screen.getByLabelText(/Capacity W/i)).toHaveValue(4);
+    expect(screen.getByText('0–15')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Capacity W/i), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Input/i }));
+    expect(
+      await screen.findByText(/Enter a non-negative Capacity W between 0 and 15\./i),
+    ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Values \(comma-separated\)/i), {
       target: { value: '10, 20' },

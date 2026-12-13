@@ -70,12 +70,12 @@ public interface AlgorithmModuleService {
             int displayOrder) {}
 
     record TraceRequest(
-            @Size(min = 1, max = 30) List<@Min(-9999) @Max(9999) Integer> arrayInput,
+            @Size(min = 1, max = 30) List<@NotNull @Min(-9999) @Max(9999) Integer> arrayInput,
             Integer targetValue,
             Map<String, Object> graphInput,
             @Size(max = 64) String textInput,
             @Size(max = 32) String patternInput,
-            @Size(min = 1, max = 30) List<@Min(0) @Max(9999) Integer> valuesInput) {
+            @Size(min = 1, max = 30) List<@NotNull @Min(0) @Max(9999) Integer> valuesInput) {
 
         public TraceRequest(
                 List<Integer> arrayInput,

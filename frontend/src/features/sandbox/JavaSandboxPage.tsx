@@ -67,48 +67,113 @@ export function JavaSandboxPage() {
     locationKey: location.key,
     code: passedSourceCode ?? DEFAULT_MAIN_JAVA,
   }));
+  const [stdinState, setStdinState] = useState<{
+    locationKey: string;
+    value: string;
+  }>(() => ({
+    locationKey: location.key,
+    value: '',
+  }));
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftNoticeState, setDraftNoticeState] = useState<{
+    locationKey: string;
+    message: string | null;
+  }>(() => ({
+    locationKey: location.key,
+    message: null,
+  }));
+  const [running, setRunning] = useState(false);
+  const [jobState, setJobState] = useState<{
+    locationKey: string;
+    data: ExecutionJobResponse | null;
+  }>(() => ({
+    locationKey: location.key,
+    data: null,
+  }));
+  const [errorState, setErrorState] = useState<{
+    locationKey: string;
+    message: string | null;
+  }>(() => ({
+    locationKey: location.key,
+    message: null,
+  }));
+  const abortRef = useRef<AbortController | null>(null);
 
   const sourceCode =
-    location.key !== sourceState.locationKey && passedSourceCode
-      ? passedSourceCode
-      : sourceState.code;
+    sourceState.locationKey === location.key
+      ? sourceState.code
+      : (passedSourceCode ?? DEFAULT_MAIN_JAVA);
 
   const setSourceCode = (nextCode: string) => {
     setSourceState({ locationKey: location.key, code: nextCode });
   };
 
-  const [stdinPayload, setStdinPayload] = useState('');
-  const [savingDraft, setSavingDraft] = useState(false);
-  const [draftNotice, setDraftNotice] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
-  const [job, setJob] = useState<ExecutionJobResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const stdinPayload = stdinState.locationKey === location.key ? stdinState.value : '';
+  const setStdinPayload = (nextValue: string) => {
+    setStdinState({ locationKey: location.key, value: nextValue });
+  };
+
+  const draftNotice =
+    draftNoticeState.locationKey === location.key ? draftNoticeState.message : null;
+  const setDraftNotice = (message: string | null) => {
+    setDraftNoticeState({ locationKey: location.key, message });
+  };
+
+  const job = jobState.locationKey === location.key ? jobState.data : null;
+  const setJob = (data: ExecutionJobResponse | null) => {
+    setJobState({ locationKey: location.key, data });
+  };
+
+  const error = errorState.locationKey === location.key ? errorState.message : null;
+  const setError = (message: string | null) => {
+    setErrorState({ locationKey: location.key, message });
+  };
 
   useEffect(() => {
+    let cancelled = false;
     if (passedSourceCode) {
+      Promise.resolve().then(() => {
+        if (cancelled) {
+          return;
+        }
+        setSourceState({ locationKey: location.key, code: passedSourceCode });
+        setStdinState({ locationKey: location.key, value: '' });
+        setDraftNoticeState({ locationKey: location.key, message: null });
+        setJobState({ locationKey: location.key, data: null });
+        setErrorState({ locationKey: location.key, message: null });
+      });
       return () => {
+        cancelled = true;
         abortRef.current?.abort();
       };
     }
-    let active = true;
+
     apiRequest<CodeDraftResponse>('/api/v1/drafts?contextType=SANDBOX')
       .then((draft) => {
-        if (!active) {
+        if (cancelled) {
           return;
         }
-        if (draft.sourceCode && draft.sourceCode.trim().length > 0) {
-          setSourceState({ locationKey: location.key, code: draft.sourceCode });
-        }
-        if (draft.stdinPayload) {
-          setStdinPayload(draft.stdinPayload);
-        }
+        setSourceState({
+          locationKey: location.key,
+          code:
+            draft.sourceCode && draft.sourceCode.trim().length > 0
+              ? draft.sourceCode
+              : DEFAULT_MAIN_JAVA,
+        });
+        setStdinState({
+          locationKey: location.key,
+          value: draft.stdinPayload ?? '',
+        });
       })
       .catch(() => {
-        // Use default template when no draft exists
+        if (cancelled) {
+          return;
+        }
+        setSourceState({ locationKey: location.key, code: DEFAULT_MAIN_JAVA });
+        setStdinState({ locationKey: location.key, value: '' });
       });
     return () => {
-      active = false;
+      cancelled = true;
       abortRef.current?.abort();
     };
   }, [location.key, passedSourceCode]);

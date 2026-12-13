@@ -258,4 +258,86 @@ describe('Visualization Renderers', () => {
     expect(screen.getByText('[1, 2, 3]')).toBeInTheDocument();
     expect(screen.getAllByText('used')).toHaveLength(2);
   });
+
+  it('renders StringPatternRenderer for Rabin-Karp hashes and Z-Algorithm Z-Box, Z-Array, and mismatches', () => {
+    const { rerender } = render(
+      <StringPatternRenderer
+        snapshot={{
+          text: 'abracadabra',
+          pattern: 'abra',
+          textIndex: 0,
+          patternIndex: 0,
+          patternOffset: 0,
+          matchedIndices: [0],
+        }}
+        variables={{ hashPattern: 24, hashWindow: 19 }}
+        operationType="COMPARE"
+      />,
+    );
+
+    expect(screen.getByText('patHash=24')).toBeInTheDocument();
+    expect(screen.getByText('winHash=19')).toBeInTheDocument();
+
+    rerender(
+      <StringPatternRenderer
+        snapshot={{
+          text: 'aabxacb',
+          pattern: 'aab',
+          textIndex: 5,
+          patternIndex: 2,
+          patternOffset: 3,
+          matchedIndices: [0],
+          auxArray: [0, 1, 0, 0, 2, 0, 0],
+          auxLabel: 'Z-Array',
+        }}
+        variables={{ L: 3, R: 5, i: 5 }}
+        operationType="COMPARE"
+      />,
+    );
+
+    expect(screen.getByText('Z-Box: [3, 5]')).toBeInTheDocument();
+    expect(screen.getByText('Z-Array')).toBeInTheDocument();
+    expect(screen.getByText('[5]').closest('div')).toHaveClass('font-bold');
+    expect(screen.getByTestId('text-char-5')).toHaveClass('border-[var(--viz-swap)]');
+    expect(screen.getByTestId('pattern-char-2')).toHaveClass('border-[var(--viz-swap)]');
+  });
+
+  it('renders BacktrackingBoardRenderer for subsets-power-set with index cursor and INCLUDE/RECORD actions', () => {
+    const { rerender } = render(
+      <BacktrackingBoardRenderer
+        slug="subsets-power-set"
+        snapshot={{
+          candidates: [1, 2, 3],
+          path: [1, 3],
+          index: 2,
+          solutions: [[], [1]],
+          action: 'INCLUDE',
+        }}
+        operationType="ASSIGN"
+      />,
+    );
+
+    expect(screen.getByText('Action: INCLUDE')).toBeInTheDocument();
+    expect(screen.getByText('subsets-power-set')).toBeInTheDocument();
+    expect(screen.getByTestId('candidate-2')).toHaveTextContent('active');
+    expect(screen.queryByText('used')).not.toBeInTheDocument();
+
+    rerender(
+      <BacktrackingBoardRenderer
+        slug="subsets-power-set"
+        snapshot={{
+          candidates: [1, 2, 3],
+          path: [1, 3],
+          index: 3,
+          solutions: [[], [1], [1, 3]],
+          action: 'RECORD',
+        }}
+        operationType="FOUND"
+      />,
+    );
+
+    expect(screen.getByText('Action: RECORD')).toBeInTheDocument();
+    expect(screen.getByText('Solutions: 3')).toBeInTheDocument();
+    expect(screen.getByText('[1, 3]')).toBeInTheDocument();
+  });
 });

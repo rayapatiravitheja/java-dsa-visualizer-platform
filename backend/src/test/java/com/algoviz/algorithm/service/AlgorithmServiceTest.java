@@ -33,8 +33,10 @@ import com.algoviz.algorithm.trace.TraceGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -232,6 +234,18 @@ class AlgorithmServiceTest {
                 "bfs", new AlgorithmModuleService.TraceRequest(null, 0, graphB, "txt", "pat", List.of(1)));
         assertThat(keyGraphA).isEqualTo(keyGraphB);
 
+        assertThat(service.buildTraceCacheKey("bfs", null))
+                .isEqualTo(service.buildTraceCacheKey(
+                        "bfs", new AlgorithmModuleService.TraceRequest(null, null, null)))
+                .doesNotEndWith(":default");
+
+        Map<String, Object> nullKeyGraph = new HashMap<>();
+        nullKeyGraph.put(null, 42);
+        nullKeyGraph.put("start", 0);
+        String keyNullGraph = service.buildTraceCacheKey(
+                "bfs", new AlgorithmModuleService.TraceRequest(null, null, nullKeyGraph));
+        assertThat(keyNullGraph).startsWith("viz:trace:bfs:").doesNotEndWith(":default");
+
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> valueOps = mock(ValueOperations.class);
         StringRedisTemplate spyRedis = mock(StringRedisTemplate.class);
@@ -287,6 +301,14 @@ class AlgorithmServiceTest {
             AlgorithmModuleService.TraceRequest valueAboveMax = new AlgorithmModuleService.TraceRequest(
                     List.of(1), null, null, null, null, List.of(10000));
             assertThat(validator.validate(valueAboveMax)).isNotEmpty();
+
+            AlgorithmModuleService.TraceRequest nullArrayElement = new AlgorithmModuleService.TraceRequest(
+                    Arrays.asList(1, null), null, null);
+            assertThat(validator.validate(nullArrayElement)).isNotEmpty();
+
+            AlgorithmModuleService.TraceRequest nullValuesElement = new AlgorithmModuleService.TraceRequest(
+                    List.of(1), null, null, null, null, Arrays.asList(10, null));
+            assertThat(validator.validate(nullValuesElement)).isNotEmpty();
         }
     }
 }

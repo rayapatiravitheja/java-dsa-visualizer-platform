@@ -209,7 +209,7 @@ describe('JavaSandboxPage and AiTutorDrawer', () => {
     expect(screen.getByText(/Binary Search Invariants/i)).toBeInTheDocument();
   });
 
-  it('syncs new location.state.sourceCode when navigating while JavaSandboxPage remains mounted', async () => {
+  it('syncs new location.state.sourceCode and resets to DEFAULT_MAIN_JAVA on 404 draft when mounted navigation drops state', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 404 }));
 
     function NavigationBar() {
@@ -228,6 +228,9 @@ describe('JavaSandboxPage and AiTutorDrawer', () => {
             }
           >
             Load Second Snippet
+          </button>
+          <button type="button" onClick={() => navigate('/sandbox')}>
+            Open Blank Sandbox
           </button>
         </div>
       );
@@ -267,6 +270,14 @@ describe('JavaSandboxPage and AiTutorDrawer', () => {
       expect(screen.getByLabelText(/Java 21 Source Code/i)).toHaveValue(
         'public class Main { public static void main(String[] a) { System.out.println("Second"); } }',
       );
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Open Blank Sandbox/i }));
+
+    await waitFor(() => {
+      const value = (screen.getByLabelText(/Java 21 Source Code/i) as HTMLTextAreaElement).value;
+      expect(value).toContain('Hello AlgoViz Java 21!');
+      expect(value).not.toContain('Second');
     });
   });
 });
