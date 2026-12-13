@@ -3,6 +3,7 @@ import { Code2, PlayCircle, Search } from 'lucide-react';
 import {
   ALGORITHM_CATEGORIES,
   normalizeAlgorithmCategory,
+  sortCatalogItems,
   type AlgorithmCategoryMeta,
 } from '@/features/visualizer/algorithmCategories';
 import { Badge } from '@/shared/ui/Badge';
@@ -16,23 +17,13 @@ export interface AlgorithmCatalogBrowserProps {
   onSelect: (slug: string) => void;
 }
 
-function sortAlgorithms(items: AlgorithmSummary[]): AlgorithmSummary[] {
-  return [...items].sort((a, b) => {
-    const orderDiff = (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
-    if (orderDiff !== 0) {
-      return orderDiff;
-    }
-    return a.name.localeCompare(b.name);
-  });
-}
-
 function groupBySubCategory(
   items: AlgorithmSummary[],
 ): Array<{ subCategory: string | null; items: AlgorithmSummary[] }> {
   const groups = new Map<string, AlgorithmSummary[]>();
   const orderedKeys: string[] = [];
 
-  for (const item of sortAlgorithms(items)) {
+  for (const item of sortCatalogItems(items)) {
     const key = item.subCategory ?? '';
     if (!groups.has(key)) {
       groups.set(key, []);
@@ -124,7 +115,7 @@ export function AlgorithmCatalogBrowser({
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-60">
             <Search
-              className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-[var(--muted-foreground)]"
+              className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-[var(--muted-foreground)]"
               aria-hidden="true"
             />
             <Input

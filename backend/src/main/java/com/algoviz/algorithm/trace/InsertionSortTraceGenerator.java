@@ -61,7 +61,7 @@ public class InsertionSortTraceGenerator implements TraceGenerator {
 
     @Override
     public String timeComplexity() {
-        return "O(n^2) worst, O(n) best";
+        return "Best: O(n), Avg: O(n^2), Worst: O(n^2)";
     }
 
     @Override

@@ -19,6 +19,8 @@ import { AlgorithmCatalogBrowser } from '@/features/visualizer/AlgorithmCatalogB
 import {
   ALGORITHM_CATEGORIES,
   normalizeAlgorithmCategory,
+  sortCatalogItems,
+  wrapSnippetForSandbox,
 } from '@/features/visualizer/algorithmCategories';
 import { ArrayBarRenderer } from '@/features/visualizer/renderers/ArrayBarRenderer';
 import { GraphRenderer } from '@/features/visualizer/renderers/GraphRenderer';
@@ -78,16 +80,6 @@ function getTargetValueLabel(slug: string): string {
     return 'Target Amount';
   }
   return 'Target Value';
-}
-
-function sortCatalogItems(items: AlgorithmSummary[]): AlgorithmSummary[] {
-  return [...items].sort((a, b) => {
-    const orderDiff = (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
-    if (orderDiff !== 0) {
-      return orderDiff;
-    }
-    return a.name.localeCompare(b.name);
-  });
 }
 
 function formatGraphEdges(rawGraphInput: unknown): { edgesText: string; startText: string } {
@@ -175,7 +167,18 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
   const [dsState, setDsState] = useState<Record<string, unknown>>({ items: [10, 20] });
   const [mobileTab, setMobileTab] = useState<'canvas' | 'code' | 'vars'>('canvas');
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const [showCatalogBrowser, setShowCatalogBrowser] = useState(!slug && !isDsLabRoute);
+  const [catalogBrowserOverride, setCatalogBrowserOverride] = useState<{
+    routeSlug: string | undefined;
+    isDsLab: boolean;
+    open: boolean;
+  } | null>(null);
+  const showCatalogBrowser =
+    !isDsLabRoute &&
+    (catalogBrowserOverride &&
+    catalogBrowserOverride.routeSlug === slug &&
+    catalogBrowserOverride.isDsLab === isDsLabRoute
+      ? catalogBrowserOverride.open
+      : !slug);
   const [error, setError] = useState<string | null>(null);
 
   const player = useTracePlayer(trace?.steps ?? []);
@@ -457,7 +460,17 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
     pause();
     setSlugSelection({ routeSlug: slug, value: nextSlug });
     if (collapseBrowser) {
-      setShowCatalogBrowser(false);
+      setCatalogBrowserOverride({
+        routeSlug: isDsLabRoute ? slug : nextSlug,
+        isDsLab: isDsLabRoute,
+        open: false,
+      });
+    } else if (!isDsLabRoute && slug === undefined) {
+      setCatalogBrowserOverride({
+        routeSlug: nextSlug,
+        isDsLab: false,
+        open: showCatalogBrowser,
+      });
     }
     navigate(isDsLabRoute ? '/ds-lab' : `/visualizer/${nextSlug}`, { replace: true });
   };
@@ -585,7 +598,13 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
               variant={showCatalogBrowser ? 'primary' : 'outline'}
               size="sm"
               aria-expanded={showCatalogBrowser}
-              onClick={() => setShowCatalogBrowser((s) => !s)}
+              onClick={() =>
+                setCatalogBrowserOverride({
+                  routeSlug: slug,
+                  isDsLab: isDsLabRoute,
+                  open: !showCatalogBrowser,
+                })
+              }
             >
               <FolderKanban className="h-4 w-4" aria-hidden="true" />
               <span>Browse Categories (14)</span>
@@ -681,7 +700,9 @@ export function VisualizerPage({ dsLabDefault = false }: { dsLabDefault?: boolea
                   size="sm"
                   onClick={() =>
                     navigate('/sandbox', {
-                      state: { sourceCode: detail.referenceJavaCode },
+                      state: {
+                        sourceCode: wrapSnippetForSandbox(detail.name, detail.referenceJavaCode),
+                      },
                     })
                   }
                 >

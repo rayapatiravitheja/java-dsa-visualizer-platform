@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiTutorProvider } from '@/features/ai-tutor/AiTutorContext';
 import { JavaSandboxPage } from '@/features/sandbox/JavaSandboxPage';
+import { wrapSnippetForSandbox } from '@/features/visualizer/algorithmCategories';
 import { VisualizerPage } from '@/features/visualizer/VisualizerPage';
 import { ThemeProvider } from '@/shared/theme/ThemeContext';
 
@@ -787,5 +788,183 @@ describe('VisualizerPage Step 13 Engine', () => {
     fireEvent.click(screen.getByRole('button', { name: /Try in Java Sandbox/i }));
 
     expect(await screen.findByLabelText(/Java 21 Source Code/i)).toHaveValue(timSortCode);
+  });
+
+  it('wraps unwrapped reference snippets into self-contained Main.java on Try in Java Sandbox and restores catalog browser on /visualizer', async () => {
+    const unwrappedSnippet = [
+      'import java.util.Arrays;',
+      '',
+      'public static void timSortDemo(int[] arr) {',
+      '    Arrays.sort(arr);',
+      '}',
+    ].join('\n');
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/algorithms') {
+        return new Response(
+          JSON.stringify([
+            {
+              slug: 'tim-sort',
+              name: 'Tim Sort Demo',
+              category: 'SORTING',
+              subCategory: null,
+              priorityTier: 'P1',
+              timeComplexity: 'Best: O(n), Avg: O(n log n), Worst: O(n log n)',
+              spaceComplexity: 'O(n)',
+              isDsLab: false,
+              traceSupported: false,
+              stable: true,
+              displayOrder: 11,
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/tim-sort') {
+        return new Response(
+          JSON.stringify({
+            slug: 'tim-sort',
+            name: 'Tim Sort Demo',
+            category: 'SORTING',
+            subCategory: null,
+            priorityTier: 'P1',
+            description: 'Demo sorting reference.',
+            timeComplexity: 'Best: O(n), Avg: O(n log n), Worst: O(n log n)',
+            spaceComplexity: 'O(n)',
+            referenceJavaCode: unwrappedSnippet,
+            defaultInput: {},
+            maxInputSize: 30,
+            isDsLab: false,
+            traceSupported: false,
+            stable: true,
+            javaNote: null,
+            displayOrder: 11,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    render(
+      <ThemeProvider>
+        <AiTutorProvider>
+          <MemoryRouter initialEntries={['/visualizer/tim-sort']}>
+            <Routes>
+              <Route path="/visualizer" element={<VisualizerPage />} />
+              <Route path="/visualizer/:slug" element={<VisualizerPage />} />
+              <Route path="/sandbox" element={<JavaSandboxPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AiTutorProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByText(/Demo sorting reference\./i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Try in Java Sandbox/i }));
+
+    const editor = (await screen.findByLabelText(/Java 21 Source Code/i)) as HTMLTextAreaElement;
+    expect(editor.value).toContain('import java.util.Arrays;');
+    expect(editor.value).toContain('public class Main');
+    expect(editor.value).toContain('public static void timSortDemo(int[] arr)');
+    expect(editor.value).toContain('public static void main(String[] args)');
+    expect(editor.value).toContain('Loaded: " + "Tim Sort Demo"');
+
+    // Verify helper handles ListNode / TreeNode / already-wrapped Main.java directly
+    const linkedWrapped = wrapSnippetForSandbox(
+      'Reverse List',
+      'public static ListNode rev(ListNode head) { return head; }',
+    );
+    expect(linkedWrapped).toContain('static class ListNode');
+    expect(linkedWrapped).toContain('public class Main');
+
+    const treeWrapped = wrapSnippetForSandbox(
+      'Tree Height',
+      'public static int h(TreeNode root) { return 0; }',
+    );
+    expect(treeWrapped).toContain('static class TreeNode');
+
+    const alreadyMain = 'public class Main { public static void main(String[] a) {} }';
+    expect(wrapSnippetForSandbox('Custom', alreadyMain)).toBe(alreadyMain);
+  });
+
+  it('re-opens catalog browser when navigating back to /visualizer from /visualizer/:slug', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === '/api/v1/algorithms') {
+        return new Response(
+          JSON.stringify([
+            {
+              slug: 'tim-sort',
+              name: 'Tim Sort Demo',
+              category: 'SORTING',
+              subCategory: null,
+              priorityTier: 'P1',
+              timeComplexity: 'Best: O(n), Avg: O(n log n), Worst: O(n log n)',
+              spaceComplexity: 'O(n)',
+              isDsLab: false,
+              traceSupported: false,
+              stable: true,
+              displayOrder: 11,
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url === '/api/v1/algorithms/tim-sort') {
+        return new Response(
+          JSON.stringify({
+            slug: 'tim-sort',
+            name: 'Tim Sort Demo',
+            category: 'SORTING',
+            subCategory: null,
+            priorityTier: 'P1',
+            description: 'Demo sorting reference.',
+            timeComplexity: 'Best: O(n), Avg: O(n log n), Worst: O(n log n)',
+            spaceComplexity: 'O(n)',
+            referenceJavaCode: 'public static void timSortDemo(int[] arr) {}',
+            defaultInput: {},
+            maxInputSize: 30,
+            isDsLab: false,
+            traceSupported: false,
+            stable: true,
+            javaNote: null,
+            displayOrder: 11,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    function BackToDirectoryButton() {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => navigate('/visualizer')}>
+          Back to Directory
+        </button>
+      );
+    }
+
+    render(
+      <ThemeProvider>
+        <AiTutorProvider>
+          <MemoryRouter initialEntries={['/visualizer/tim-sort']}>
+            <BackToDirectoryButton />
+            <Routes>
+              <Route path="/visualizer" element={<VisualizerPage />} />
+              <Route path="/visualizer/:slug" element={<VisualizerPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AiTutorProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByText(/Demo sorting reference\./i)).toBeInTheDocument();
+    expect(screen.queryByTestId('algorithm-catalog-browser')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Back to Directory/i }));
+    expect(await screen.findByTestId('algorithm-catalog-browser')).toBeInTheDocument();
   });
 });

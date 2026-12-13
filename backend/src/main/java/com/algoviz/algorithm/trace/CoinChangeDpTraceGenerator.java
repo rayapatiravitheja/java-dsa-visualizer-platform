@@ -104,7 +104,7 @@ public class CoinChangeDpTraceGenerator implements TraceGenerator {
         }
 
         TraceBuilder builder = new TraceBuilder(CODE);
-        List<Integer> coinsList = TraceBuilder.copyArray(coins);
+        List<Integer> coinsList = List.copyOf(TraceBuilder.copyArray(coins));
         int inf = amount + 1;
         int[] dp = new int[amount + 1];
         Arrays.fill(dp, inf);

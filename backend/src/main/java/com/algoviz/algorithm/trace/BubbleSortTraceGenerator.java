@@ -65,7 +65,7 @@ public class BubbleSortTraceGenerator implements TraceGenerator {
 
     @Override
     public String timeComplexity() {
-        return "O(n^2) worst/avg, O(n) best";
+        return "Best: O(n), Avg: O(n^2), Worst: O(n^2)";
     }
 
     @Override

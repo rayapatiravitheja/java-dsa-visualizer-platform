@@ -138,6 +138,28 @@ class AlgorithmCatalogAndServiceTest {
                 assertThat(entry.stable()).isNotNull();
             }
         });
+
+        Map<String, AlgorithmCatalogLoader.CatalogEntry> bySlug = entries.stream()
+                .collect(Collectors.toMap(AlgorithmCatalogLoader.CatalogEntry::slug, e -> e));
+
+        Map<String, List<String>> expectedHelpersBySlug = Map.of(
+                "linked-list-merge-sort", List.of("mergeTwoLists("),
+                "johnsons-algorithm", List.of("bellmanFord(", "dijkstra("),
+                "boruvkas-mst", List.of("int find("),
+                "min-cut", List.of("bfsPath("),
+                "partition-equal-subset-sum", List.of("hasSubsetSum("),
+                "segmented-sieve", List.of("sievePrimes("),
+                "modular-inverse", List.of("extendedGcd("),
+                "chinese-remainder-theorem", List.of("modInverse(", "extendedGcd("),
+                "fermats-little-theorem", List.of("modPow("),
+                "ncr-mod-p", List.of("modPow("));
+
+        expectedHelpersBySlug.forEach((slug, helpers) -> {
+            String code = bySlug.get(slug).referenceJavaCode();
+            for (String helper : helpers) {
+                assertThat(code).as("%s declares helper %s", slug, helper).contains(helper);
+            }
+        });
     }
 
     @Test

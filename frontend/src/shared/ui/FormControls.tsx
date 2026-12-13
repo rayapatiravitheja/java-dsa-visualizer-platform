@@ -31,9 +31,11 @@ export function Input({
   const msgId = `${id}-msg`;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
+      {label ? (
+        <label htmlFor={id} className="block text-sm font-medium">
+          {label}
+        </label>
+      ) : null}
       <input
         id={id}
         aria-invalid={error ? true : undefined}
@@ -70,9 +72,11 @@ export function Textarea({
   const msgId = `${id}-msg`;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
+      {label ? (
+        <label htmlFor={id} className="block text-sm font-medium">
+          {label}
+        </label>
+      ) : null}
       <textarea
         id={id}
         aria-invalid={error ? true : undefined}
@@ -109,9 +113,11 @@ export function Select({
   const msgId = `${id}-msg`;
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
+      {label ? (
+        <label htmlFor={id} className="block text-sm font-medium">
+          {label}
+        </label>
+      ) : null}
       <select
         id={id}
         aria-invalid={error ? true : undefined}

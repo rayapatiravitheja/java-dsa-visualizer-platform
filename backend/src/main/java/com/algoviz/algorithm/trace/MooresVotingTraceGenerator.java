@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class MooresVotingTraceGenerator implements TraceGenerator {
 
     private static final String CODE = """
-            public static int majorityElement(int[] nums) {
+            public static Integer majorityElement(int[] nums) {
                 int candidate = 0;
                 int count = 0;
                 for (int num : nums) {
@@ -27,7 +27,8 @@ public class MooresVotingTraceGenerator implements TraceGenerator {
                         freq++;
                     }
                 }
-                return freq > nums.length / 2 ? candidate : -1;
+                boolean hasMajority = freq > nums.length / 2;
+                return hasMajority ? candidate : null;
             }""";
 
     @Override
@@ -132,29 +133,38 @@ public class MooresVotingTraceGenerator implements TraceGenerator {
                     "Verify candidate=" + candidate + ": freq=" + freq);
         }
 
-        int majority = freq > arr.length / 2 ? candidate : -1;
-        if (majority != -1) {
+        boolean hasMajority = freq > arr.length / 2;
+        Map<String, Object> resultVars = hasMajority
+                ? Map.of(
+                        "candidate", candidate,
+                        "count", count,
+                        "freq", freq,
+                        "hasMajority", true,
+                        "majority", candidate)
+                : Map.of("candidate", candidate, "count", count, "freq", freq, "hasMajority", false);
+
+        if (hasMajority) {
             builder.addStep(
                     AlgorithmModuleService.TraceOperationType.FOUND,
                     16,
                     TraceBuilder.arraySnapshot(arr, matchingIndices, matchingIndices, null),
-                    Map.of("majorityElement", majority, "freq", freq),
-                    "Majority element found: " + majority + " (" + freq + " > " + (arr.length / 2) + ")");
+                    resultVars,
+                    "Majority element " + candidate + " appears " + freq + " times");
         } else {
             builder.addStep(
                     AlgorithmModuleService.TraceOperationType.NOT_FOUND,
                     16,
                     TraceBuilder.arraySnapshot(arr, List.of(), List.of(), null),
-                    Map.of("majorityElement", -1, "candidate", candidate, "freq", freq),
-                    "No majority element (> " + (arr.length / 2) + " occurrences)");
+                    resultVars,
+                    "No majority element");
         }
 
         builder.addStep(
                 AlgorithmModuleService.TraceOperationType.DONE,
-                16,
+                17,
                 TraceBuilder.arraySnapshot(
-                        arr, List.of(), majority != -1 ? matchingIndices : List.of(), null),
-                Map.of("majorityElement", majority, "candidate", candidate, "freq", freq),
+                        arr, List.of(), hasMajority ? matchingIndices : List.of(), null),
+                resultVars,
                 "Moore's Voting Algorithm complete");
         return builder.build();
     }

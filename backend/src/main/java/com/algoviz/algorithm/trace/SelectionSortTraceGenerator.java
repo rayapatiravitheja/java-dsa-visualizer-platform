@@ -64,7 +64,7 @@ public class SelectionSortTraceGenerator implements TraceGenerator {
 
     @Override
     public String timeComplexity() {
-        return "O(n^2)";
+        return "Best: O(n^2), Avg: O(n^2), Worst: O(n^2)";
     }
 
     @Override

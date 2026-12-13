@@ -1,4 +1,4 @@
-import type { AlgorithmCategory } from '@/types/api';
+import type { AlgorithmCategory, AlgorithmSummary } from '@/types/api';
 
 export interface AlgorithmCategoryMeta {
   category: AlgorithmCategory;
@@ -125,4 +125,104 @@ export function getAlgorithmCategoryMeta(
 ): AlgorithmCategoryMeta | undefined {
   const normalized = normalizeAlgorithmCategory(category);
   return ALGORITHM_CATEGORIES.find((meta) => meta.category === normalized);
+}
+
+export function sortCatalogItems(items: AlgorithmSummary[]): AlgorithmSummary[] {
+  return [...items].sort((a, b) => {
+    const orderDiff = (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+    if (orderDiff !== 0) {
+      return orderDiff;
+    }
+    return a.name.localeCompare(b.name);
+  });
+}
+
+const LIST_NODE_DEF = [
+  'static class ListNode {',
+  '    int val;',
+  '    ListNode next;',
+  '    ListNode() {}',
+  '    ListNode(int val) { this.val = val; }',
+  '    ListNode(int val, ListNode next) { this.val = val; this.next = next; }',
+  '}',
+];
+
+const TREE_NODE_DEF = [
+  'static class TreeNode {',
+  '    int val;',
+  '    TreeNode left;',
+  '    TreeNode right;',
+  '    TreeNode() {}',
+  '    TreeNode(int val) { this.val = val; }',
+  '    TreeNode(int val, TreeNode left, TreeNode right) {',
+  '        this.val = val;',
+  '        this.left = left;',
+  '        this.right = right;',
+  '    }',
+  '}',
+];
+
+export function wrapSnippetForSandbox(algorithmName: string, referenceJavaCode: string): string {
+  if (/\bclass\s+Main\b/.test(referenceJavaCode)) {
+    return referenceJavaCode;
+  }
+
+  const lines = referenceJavaCode.replace(/\r\n/g, '\n').split('\n');
+  const imports: string[] = [];
+  const seenImports = new Set<string>();
+  const bodyLines: string[] = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^import\s+.+;$/.test(trimmed)) {
+      if (!seenImports.has(trimmed)) {
+        seenImports.add(trimmed);
+        imports.push(trimmed);
+      }
+    } else {
+      bodyLines.push(line);
+    }
+  }
+
+  while (bodyLines.length > 0 && bodyLines[0].trim() === '') {
+    bodyLines.shift();
+  }
+  while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1].trim() === '') {
+    bodyLines.pop();
+  }
+
+  const bodyText = bodyLines.join('\n');
+  const needsListNode = /\bListNode\b/.test(bodyText) && !/\bclass\s+ListNode\b/.test(bodyText);
+  const needsTreeNode = /\bTreeNode\b/.test(bodyText) && !/\bclass\s+TreeNode\b/.test(bodyText);
+  const needsMainMethod = !/\bpublic\s+static\s+void\s+main\s*\(/.test(bodyText);
+
+  const indent = (rawLines: string[]) =>
+    rawLines.map((line) => (line.trim() === '' ? '' : `    ${line}`));
+
+  const innerBlocks: string[] = [];
+  if (needsListNode) {
+    innerBlocks.push(indent(LIST_NODE_DEF).join('\n'));
+  }
+  if (needsTreeNode) {
+    innerBlocks.push(indent(TREE_NODE_DEF).join('\n'));
+  }
+  if (bodyLines.length > 0) {
+    innerBlocks.push(indent(bodyLines).join('\n'));
+  }
+  if (needsMainMethod) {
+    const safeName = algorithmName
+      .replace(/[\r\n]+/g, ' ')
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"');
+    innerBlocks.push(
+      indent([
+        'public static void main(String[] args) {',
+        `    System.out.println("Loaded: " + "${safeName}");`,
+        '}',
+      ]).join('\n'),
+    );
+  }
+
+  const classBlock = `public class Main {\n${innerBlocks.join('\n\n')}\n}`;
+  return imports.length > 0 ? `${imports.join('\n')}\n\n${classBlock}\n` : `${classBlock}\n`;
 }

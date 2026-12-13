@@ -179,8 +179,8 @@ class Step17EmpiricalBenchmarkTest {
                     return System.nanoTime() - t0;
                 });
 
-        BenchmarkResult engine16Result = runConcurrent(
-                "IN_JVM_ALL_16_GENERATORS_MAX_BOUND",
+        BenchmarkResult engineResult = runConcurrent(
+                "IN_JVM_GENERATORS_MAX_BOUND",
                 CONCURRENT_USERS,
                 5,
                 () -> {
@@ -198,7 +198,7 @@ class Step17EmpiricalBenchmarkTest {
         System.out.println("BENCHMARK_SUMMARY|" + algoReadResult.format());
         System.out.println("BENCHMARK_SUMMARY|" + traceResult.format());
         System.out.println("BENCHMARK_SUMMARY|" + aiCacheResult.format());
-        System.out.println("BENCHMARK_SUMMARY|" + engine16Result.format());
+        System.out.println("BENCHMARK_SUMMARY|" + engineResult.format());
 
         assertThat(algoReadResult.errors()).isZero();
         assertThat(algoReadResult.p95Ms()).isLessThan(300.0);
@@ -207,7 +207,7 @@ class Step17EmpiricalBenchmarkTest {
         assertThat(traceResult.p95Ms()).isLessThan(1200.0);
         assertThat(aiCacheResult.errors()).isZero();
         assertThat(aiCacheResult.p95Ms()).isLessThan(200.0);
-        assertThat(engine16Result.errors()).isZero();
+        assertThat(engineResult.errors()).isZero();
     }
 
     private BenchmarkResult runConcurrent(

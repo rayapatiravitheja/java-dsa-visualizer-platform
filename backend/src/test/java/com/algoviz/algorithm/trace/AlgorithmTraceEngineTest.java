@@ -303,6 +303,11 @@ class AlgorithmTraceEngineTest {
         Map<String, Object> boundVars = boundSteps.get(boundSteps.size() - 1).variables();
         assertThat(boundVars).containsEntry("lowerBound", 1).containsEntry("upperBound", 4);
 
+        List<AlgorithmModuleService.TraceStep> boundAbsent = bounds.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 2, 2, 4, 7), 5, null));
+        assertThat(boundAbsent)
+                .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.NOT_FOUND);
+
         KadaneTraceGenerator kadane = new KadaneTraceGenerator();
         List<AlgorithmModuleService.TraceStep> kadaneSteps = kadane.generate(
                 new AlgorithmModuleService.TraceRequest(List.of(-2, 1, -3, 4, -1, 2, 1, -5, 4), null, null));
@@ -311,11 +316,28 @@ class AlgorithmTraceEngineTest {
         MooresVotingTraceGenerator moores = new MooresVotingTraceGenerator();
         List<AlgorithmModuleService.TraceStep> mooresFound = moores.generate(
                 new AlgorithmModuleService.TraceRequest(List.of(2, 2, 1, 1, 1, 2, 2), null, null));
-        assertThat(mooresFound.get(mooresFound.size() - 1).variables()).containsEntry("majorityElement", 2);
+        assertThat(mooresFound)
+                .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.FOUND);
+        assertThat(mooresFound.get(mooresFound.size() - 1).variables())
+                .containsEntry("hasMajority", true)
+                .containsEntry("majority", 2);
+
+        List<AlgorithmModuleService.TraceStep> mooresNegativeFound = moores.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(-1, -1, 2), null, null));
+        assertThat(mooresNegativeFound)
+                .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.FOUND)
+                .noneMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.NOT_FOUND);
+        assertThat(mooresNegativeFound.get(mooresNegativeFound.size() - 1).variables())
+                .containsEntry("hasMajority", true)
+                .containsEntry("majority", -1);
 
         List<AlgorithmModuleService.TraceStep> mooresMissing = moores.generate(
-                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 3, 4), null, null));
-        assertThat(mooresMissing.get(mooresMissing.size() - 1).variables()).containsEntry("majorityElement", -1);
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 3), null, null));
+        assertThat(mooresMissing)
+                .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.NOT_FOUND);
+        assertThat(mooresMissing.get(mooresMissing.size() - 1).variables())
+                .containsEntry("hasMajority", false)
+                .doesNotContainKey("majority");
 
         DutchNationalFlagTraceGenerator dnf = new DutchNationalFlagTraceGenerator();
         List<AlgorithmModuleService.TraceStep> dnfSteps =
@@ -337,6 +359,11 @@ class AlgorithmTraceEngineTest {
         assertThat(twoPtrFound.get(twoPtrFound.size() - 1).variables())
                 .containsEntry("left", 2)
                 .containsEntry("right", 5);
+
+        List<AlgorithmModuleService.TraceStep> twoPtrMissing = twoPointers.generate(
+                new AlgorithmModuleService.TraceRequest(List.of(1, 2, 4, 9), 100, null));
+        assertThat(twoPtrMissing)
+                .anyMatch(s -> s.operationType() == AlgorithmModuleService.TraceOperationType.NOT_FOUND);
 
         SlidingWindowFixedTraceGenerator sliding = new SlidingWindowFixedTraceGenerator();
         List<AlgorithmModuleService.TraceStep> slidingSteps = sliding.generate(

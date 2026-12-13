@@ -2,7 +2,7 @@
 
 **Document ID:** AVJ-DOC-20  
 **Version:** 1.1  
-**Date:** 2026-12-12  
+**Date:** 2026-12-13  
 **Project:** AlgoViz Java – AI-Powered Interactive Java Data Structures and Algorithms Learning Platform  
 **Audience:** Students, Instructors, and Platform Administrators
 
@@ -53,14 +53,14 @@ Once signed in, the left navigation rail gives role-appropriate access:
     `Space` (Play / Pause) · `ArrowRight` (Next step) · `ArrowLeft` (Previous step) · `Home` (First step) · `End` (Last step).
   - Watch the highlighted `activeLine` inside the Java 21 panel update in lockstep with live variable states, comparison/swap counters, and natural-language step narration.
 - **Custom Input Validation:**
-  - Enter comma-separated integers (up to `30` elements) or target keys and click **Generate Trace** (arrays above 30 elements are rejected with a clear validation banner per `BR-002`).
+  - Enter comma-separated integers (up to `30` elements) or target keys and click **Apply Input** (arrays above 30 elements are rejected with a clear validation banner per `BR-002`).
 - **DS Laboratory (`/ds-lab`):**
   - Select Stack, Queue, Linked List, BST, Heap, or AVL, then execute interactive operations (`PUSH`, `POP`, `ENQUEUE`, `DEQUEUE`, `INSERT_HEAD`, `INSERT_TAIL`, `DELETE_VALUE`, `INSERT_NODE`, `EXTRACT_ROOT`, `SEARCH`) with animated structural diffs.
 
 ### 2.3 Java 21 Sandbox & Coding Challenges
 - **Freeform Java Sandbox (`/sandbox`):**
   1. Write Java 21 code inside the Monaco editor (public class `Main` with `public static void main(String[] args)`).
-  2. Supply optional `stdin` input and click **Run Code**.
+  2. Supply optional `stdin` input and click **Run Java**.
   3. Watch real-time execution status transitions (`QUEUED` -> `COMPILING` -> `RUNNING` -> `COMPLETED` / `COMPILE_ERROR` / `RUNTIME_ERROR` / `TIMEOUT`) streamed via SSE with bounded `stdout`, `stderr`, exit code, and timing telemetry. Drafts save automatically or on demand per context.
 - **Coding Challenges (`/challenges` & `/challenges/:slug`):**
   1. Inspect the problem description, method signature starter code, constraints, and **Public Sample Tests**.

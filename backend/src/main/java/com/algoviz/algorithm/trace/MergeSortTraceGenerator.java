@@ -67,7 +67,7 @@ public class MergeSortTraceGenerator implements TraceGenerator {
 
     @Override
     public String timeComplexity() {
-        return "O(n log n)";
+        return "Best: O(n log n), Avg: O(n log n), Worst: O(n log n)";
     }
 
     @Override

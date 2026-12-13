@@ -12,6 +12,7 @@ import com.algoviz.algorithm.api.AlgorithmModuleService;
 import com.algoviz.algorithm.domain.AlgorithmCategory;
 import com.algoviz.algorithm.domain.PriorityTier;
 import com.algoviz.core.config.SecurityConfig;
+import com.algoviz.core.exception.ApiException;
 import com.algoviz.core.security.AuthPrincipal;
 import com.algoviz.core.security.JwtAuthenticationFilter;
 import com.algoviz.core.security.JwtService;
@@ -146,5 +147,22 @@ class AlgorithmControllerTest {
                 .andExpect(jsonPath("$[0].slug").value("linear-search"))
                 .andExpect(jsonPath("$[0].category").value("ARRAYS_TECHNIQUES"))
                 .andExpect(jsonPath("$[0].traceSupported").value(true));
+    }
+
+    @Test
+    void generateTraceReturns422ForReferenceOnlyAlgorithm() throws Exception {
+        when(jwtService.parseAccessToken("jwt"))
+                .thenReturn(Optional.of(new AuthPrincipal(UUID.randomUUID(), "ada", "STUDENT")));
+        when(algorithmService.generateTrace(eq("kmp-pattern-matching"), any()))
+                .thenThrow(ApiException.unprocessable(
+                        "TRACE_NOT_SUPPORTED",
+                        "Interactive step trace is not yet available for kmp-pattern-matching; use Java Sandbox or Reference view."));
+
+        mockMvc.perform(post("/api/v1/algorithms/kmp-pattern-matching/trace")
+                        .header("Authorization", "Bearer jwt")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("TRACE_NOT_SUPPORTED"));
     }
 }

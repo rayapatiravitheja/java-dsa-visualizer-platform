@@ -68,7 +68,7 @@ public class QuickSortTraceGenerator implements TraceGenerator {
 
     @Override
     public String timeComplexity() {
-        return "O(n log n) avg, O(n^2) worst";
+        return "Best: O(n log n), Avg: O(n log n), Worst: O(n^2)";
     }
 
     @Override
