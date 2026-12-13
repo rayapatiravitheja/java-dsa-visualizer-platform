@@ -13,13 +13,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,8 +33,15 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
 
     private static final Duration TRACE_CACHE_TTL = Duration.ofHours(2);
 
+    private static final Comparator<AlgorithmSummary> SUMMARY_COMPARATOR = Comparator.comparingInt(
+                    (AlgorithmSummary s) -> categoryOrder(s.category()))
+            .thenComparingInt(AlgorithmSummary::displayOrder)
+            .thenComparing(AlgorithmSummary::name);
+
     private final AlgorithmRepository algorithmRepository;
     private final Map<String, TraceGenerator> generatorsBySlug;
+    private final Map<String, AlgorithmCatalogLoader.CatalogEntry> catalogBySlug;
+    private final Map<String, ResolvedAlgorithm> resolvedBySlug;
     private final DsLabEngine dsLabEngine;
     private final ObjectMapper objectMapper;
     private final StringRedisTemplate redisTemplate;
@@ -42,9 +52,34 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
             DsLabEngine dsLabEngine,
             ObjectMapper objectMapper,
             StringRedisTemplate redisTemplate) {
+        this(
+                algorithmRepository,
+                generators,
+                dsLabEngine,
+                objectMapper,
+                redisTemplate,
+                AlgorithmCatalogLoader.empty());
+    }
+
+    @Autowired
+    public AlgorithmServiceImpl(
+            AlgorithmRepository algorithmRepository,
+            List<TraceGenerator> generators,
+            DsLabEngine dsLabEngine,
+            ObjectMapper objectMapper,
+            StringRedisTemplate redisTemplate,
+            AlgorithmCatalogLoader catalogLoader) {
         this.algorithmRepository = algorithmRepository;
         this.generatorsBySlug =
                 generators.stream().collect(Collectors.toMap(TraceGenerator::slug, Function.identity()));
+        Map<String, AlgorithmCatalogLoader.CatalogEntry> catalogMap = new LinkedHashMap<>();
+        if (catalogLoader != null) {
+            for (AlgorithmCatalogLoader.CatalogEntry entry : catalogLoader.loadCatalog()) {
+                catalogMap.put(entry.slug(), entry);
+            }
+        }
+        this.catalogBySlug = Collections.unmodifiableMap(catalogMap);
+        this.resolvedBySlug = buildResolvedMap(this.catalogBySlug, this.generatorsBySlug);
         this.dsLabEngine = dsLabEngine;
         this.objectMapper = objectMapper;
         this.redisTemplate = redisTemplate;
@@ -71,57 +106,38 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
                             a.isTraceSupported(),
                             a.getStable(),
                             a.getDisplayOrder()))
+                    .sorted(SUMMARY_COMPARATOR)
                     .toList();
         }
-        return generatorsBySlug.values().stream()
-                .filter(g -> allowedCategories.isEmpty() || allowedCategories.contains(g.category()))
-                .filter(g -> isDsLab == null || g.isDsLab() == isDsLab)
-                .filter(g -> priorityTier == null || g.priorityTier() == priorityTier)
-                .sorted(Comparator.comparingInt(TraceGenerator::displayOrder).thenComparing(TraceGenerator::name))
-                .map(g -> new AlgorithmSummary(
-                        g.slug(),
-                        g.name(),
-                        g.category(),
-                        g.subCategory(),
-                        g.priorityTier(),
-                        g.timeComplexity(),
-                        g.spaceComplexity(),
-                        g.isDsLab(),
-                        true,
-                        g.stable(),
-                        g.displayOrder()))
+        return resolvedBySlug.values().stream()
+                .filter(a -> allowedCategories.isEmpty() || allowedCategories.contains(a.category()))
+                .filter(a -> isDsLab == null || a.isDsLab() == isDsLab)
+                .filter(a -> priorityTier == null || a.priorityTier() == priorityTier)
+                .map(ResolvedAlgorithm::toSummary)
+                .sorted(SUMMARY_COMPARATOR)
                 .toList();
     }
 
     @Override
     public AlgorithmDetailResponse getAlgorithm(String slug) {
-        TraceGenerator gen = generatorsBySlug.get(slug);
-        if (gen == null) {
+        ResolvedAlgorithm resolved = resolvedBySlug.get(slug);
+        if (resolved == null) {
             throw ApiException.notFound("ALGORITHM_NOT_FOUND", "Algorithm not found: " + slug);
         }
-        return new AlgorithmDetailResponse(
-                gen.slug(),
-                gen.name(),
-                gen.category(),
-                gen.subCategory(),
-                gen.priorityTier(),
-                gen.description(),
-                gen.timeComplexity(),
-                gen.spaceComplexity(),
-                gen.referenceJavaCode(),
-                gen.defaultInput(),
-                gen.maxInputSize(),
-                gen.isDsLab(),
-                true,
-                gen.stable(),
-                gen.javaNote(),
-                gen.displayOrder());
+        return resolved.toDetail();
     }
 
     @Override
     public TraceResponse generateTrace(String slug, TraceRequest request) {
         TraceGenerator gen = generatorsBySlug.get(slug);
         if (gen == null) {
+            if (catalogBySlug.containsKey(slug)) {
+                throw ApiException.unprocessable(
+                        "TRACE_NOT_SUPPORTED",
+                        "Interactive step trace is not yet available for "
+                                + slug
+                                + "; use Java Sandbox or Reference view.");
+            }
             throw ApiException.notFound("ALGORITHM_NOT_FOUND", "Algorithm not found: " + slug);
         }
         String cacheKey = buildTraceCacheKey(slug, request);
@@ -143,28 +159,121 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
     @Override
     @Transactional
     public void upsertSeedAlgorithms() {
-        for (TraceGenerator gen : generatorsBySlug.values()) {
+        for (ResolvedAlgorithm alg : resolvedBySlug.values()) {
             AlgorithmEntity entity =
-                    algorithmRepository.findBySlug(gen.slug()).orElseGet(AlgorithmEntity::new);
-            entity.setSlug(gen.slug());
-            entity.setName(gen.name());
-            entity.setCategory(gen.category());
-            entity.setSubCategory(gen.subCategory());
-            entity.setPriorityTier(gen.priorityTier());
-            entity.setDescription(gen.description());
-            entity.setTimeComplexity(gen.timeComplexity());
-            entity.setSpaceComplexity(gen.spaceComplexity());
-            entity.setReferenceJavaCode(gen.referenceJavaCode());
-            entity.setDefaultInputJson(writeJson(gen.defaultInput()));
-            entity.setMaxInputSize(gen.maxInputSize());
-            entity.setDsLab(gen.isDsLab());
-            entity.setTraceSupported(true);
-            entity.setStable(gen.stable());
-            entity.setJavaNote(gen.javaNote());
-            entity.setDisplayOrder(gen.displayOrder());
+                    algorithmRepository.findBySlug(alg.slug()).orElseGet(AlgorithmEntity::new);
+            entity.setSlug(alg.slug());
+            entity.setName(alg.name());
+            entity.setCategory(alg.category());
+            entity.setSubCategory(alg.subCategory());
+            entity.setPriorityTier(alg.priorityTier());
+            entity.setDescription(alg.description());
+            entity.setTimeComplexity(alg.timeComplexity());
+            entity.setSpaceComplexity(alg.spaceComplexity());
+            entity.setReferenceJavaCode(alg.referenceJavaCode());
+            entity.setDefaultInputJson(writeJson(alg.defaultInput()));
+            entity.setMaxInputSize(alg.maxInputSize());
+            entity.setDsLab(alg.isDsLab());
+            entity.setTraceSupported(alg.traceSupported());
+            entity.setStable(alg.stable());
+            entity.setJavaNote(alg.javaNote());
+            entity.setDisplayOrder(alg.displayOrder());
             entity.setPublished(true);
             algorithmRepository.save(entity);
         }
+    }
+
+    private static Map<String, ResolvedAlgorithm> buildResolvedMap(
+            Map<String, AlgorithmCatalogLoader.CatalogEntry> catalogBySlug,
+            Map<String, TraceGenerator> generatorsBySlug) {
+        Map<String, ResolvedAlgorithm> merged = new LinkedHashMap<>();
+        for (AlgorithmCatalogLoader.CatalogEntry entry : catalogBySlug.values()) {
+            TraceGenerator gen = generatorsBySlug.get(entry.slug());
+            if (gen != null) {
+                merged.put(entry.slug(), fromGeneratorAndCatalog(gen, entry));
+            } else {
+                merged.put(entry.slug(), fromCatalog(entry));
+            }
+        }
+        for (TraceGenerator gen : generatorsBySlug.values()) {
+            if (!merged.containsKey(gen.slug())) {
+                merged.put(gen.slug(), fromGeneratorAndCatalog(gen, null));
+            }
+        }
+        return Collections.unmodifiableMap(merged);
+    }
+
+    private static ResolvedAlgorithm fromGeneratorAndCatalog(
+            TraceGenerator gen, AlgorithmCatalogLoader.CatalogEntry entry) {
+        String subCategory = gen.subCategory() != null
+                ? gen.subCategory()
+                : (entry != null ? entry.subCategory() : null);
+        Boolean stable = gen.stable() != null ? gen.stable() : (entry != null ? entry.stable() : null);
+        String javaNote = gen.javaNote() != null ? gen.javaNote() : (entry != null ? entry.javaNote() : null);
+        int displayOrder = gen.displayOrder() > 0
+                ? gen.displayOrder()
+                : (entry != null ? entry.displayOrder() : 0);
+        return new ResolvedAlgorithm(
+                gen.slug(),
+                gen.name(),
+                gen.category(),
+                subCategory,
+                gen.priorityTier(),
+                gen.description(),
+                gen.timeComplexity(),
+                gen.spaceComplexity(),
+                gen.referenceJavaCode(),
+                gen.defaultInput(),
+                gen.maxInputSize(),
+                gen.isDsLab(),
+                true,
+                stable,
+                javaNote,
+                displayOrder);
+    }
+
+    private static ResolvedAlgorithm fromCatalog(AlgorithmCatalogLoader.CatalogEntry entry) {
+        return new ResolvedAlgorithm(
+                entry.slug(),
+                entry.name(),
+                entry.category(),
+                entry.subCategory(),
+                entry.priorityTier(),
+                entry.description(),
+                entry.timeComplexity(),
+                entry.spaceComplexity(),
+                entry.referenceJavaCode(),
+                entry.defaultInput(),
+                entry.maxInputSize(),
+                entry.isDsLab(),
+                false,
+                entry.stable(),
+                entry.javaNote(),
+                entry.displayOrder());
+    }
+
+    private static int categoryOrder(AlgorithmCategory category) {
+        if (category == null) {
+            return Integer.MAX_VALUE;
+        }
+        return switch (category) {
+            case ARRAYS_TECHNIQUES -> 1;
+            case SORTING -> 2;
+            case STRINGS -> 3;
+            case LINKED_LIST -> 4;
+            case STACK_QUEUE -> 5;
+            case TREE -> 6;
+            case GRAPH -> 7;
+            case DYNAMIC_PROGRAMMING -> 8;
+            case GREEDY -> 9;
+            case BACKTRACKING -> 10;
+            case BIT_MANIPULATION -> 11;
+            case MATHEMATICAL -> 12;
+            case COMPUTATIONAL_GEOMETRY -> 13;
+            case CONCURRENCY_ADVANCED -> 14;
+            case SEARCHING -> 15;
+            case LINEAR_DS -> 16;
+        };
     }
 
     private Set<AlgorithmCategory> expandCategories(AlgorithmCategory category) {
@@ -222,6 +331,60 @@ public class AlgorithmServiceImpl implements AlgorithmModuleService {
             ops.set(key, objectMapper.writeValueAsString(response), TRACE_CACHE_TTL);
         } catch (Exception ignored) {
             // Redis cache write failure is non-fatal
+        }
+    }
+
+    private record ResolvedAlgorithm(
+            String slug,
+            String name,
+            AlgorithmCategory category,
+            String subCategory,
+            PriorityTier priorityTier,
+            String description,
+            String timeComplexity,
+            String spaceComplexity,
+            String referenceJavaCode,
+            Map<String, Object> defaultInput,
+            int maxInputSize,
+            boolean isDsLab,
+            boolean traceSupported,
+            Boolean stable,
+            String javaNote,
+            int displayOrder) {
+
+        AlgorithmSummary toSummary() {
+            return new AlgorithmSummary(
+                    slug,
+                    name,
+                    category,
+                    subCategory,
+                    priorityTier,
+                    timeComplexity,
+                    spaceComplexity,
+                    isDsLab,
+                    traceSupported,
+                    stable,
+                    displayOrder);
+        }
+
+        AlgorithmDetailResponse toDetail() {
+            return new AlgorithmDetailResponse(
+                    slug,
+                    name,
+                    category,
+                    subCategory,
+                    priorityTier,
+                    description,
+                    timeComplexity,
+                    spaceComplexity,
+                    referenceJavaCode,
+                    defaultInput,
+                    maxInputSize,
+                    isDsLab,
+                    traceSupported,
+                    stable,
+                    javaNote,
+                    displayOrder);
         }
     }
 }
