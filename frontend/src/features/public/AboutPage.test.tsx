@@ -126,13 +126,17 @@ describe('AboutPage interactive architecture & sandbox defense explorer', () => 
     // Stage 1 active initially
     expect(stage1Btn).toHaveAttribute('aria-pressed', 'true');
     expect(stage2Btn).toHaveAttribute('aria-pressed', 'false');
-    expect(within(inspector).getByText('345.65 kB')).toBeInTheDocument();
+    expect(within(inspector).getByText('React.lazy')).toBeInTheDocument();
 
     // Switch to Stage 2
     fireEvent.click(stage2Btn);
     expect(stage1Btn).toHaveAttribute('aria-pressed', 'false');
     expect(stage2Btn).toHaveAttribute('aria-pressed', 'true');
     expect(within(inspector).getByText('Spring Boot 3 Modular API')).toBeInTheDocument();
+    expect(within(inspector).getAllByText(/CurriculumSeedRunner/i).length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(within(inspector).getByText(/V1__init_schema\.sql/i)).toBeInTheDocument();
     expect(within(inspector).getByText(/OpenApiContractParityTest/i)).toBeInTheDocument();
 
     // Switch to Stage 3
@@ -140,6 +144,7 @@ describe('AboutPage interactive architecture & sandbox defense explorer', () => 
     expect(stage2Btn).toHaveAttribute('aria-pressed', 'false');
     expect(stage3Btn).toHaveAttribute('aria-pressed', 'true');
     expect(within(inspector).getByText('Hardened Docker Java 21 Sandbox')).toBeInTheDocument();
+    expect(within(inspector).getByText(/SANDBOX_RUN_TIMEOUT_MS=3000/)).toBeInTheDocument();
     expect(within(inspector).getByText('3000 ms / 256 MB')).toBeInTheDocument();
 
     // Switch to Stage 4
@@ -148,6 +153,96 @@ describe('AboutPage interactive architecture & sandbox defense explorer', () => 
     expect(stage4Btn).toHaveAttribute('aria-pressed', 'true');
     expect(within(inspector).getByText(/Gemini \+ 212-Doc RAG & Redis Cache/i)).toBeInTheDocument();
     expect(within(inspector).getByText('FallbackAiTutorProvider')).toBeInTheDocument();
+  });
+
+  it('updates Stage 2 and Stage 4 inspector panels dynamically when hydrated showcase metrics arrive', async () => {
+    const customShowcase: PublicShowcaseResponse = {
+      ...FALLBACK_SHOWCASE,
+      totalAlgorithms: 240,
+      liveTraceCount: 48,
+      categoryCount: 15,
+      courseCount: 4,
+      lessonCount: 30,
+      challengeCount: 18,
+      ragDocumentCount: 256,
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/v1/public/showcase')) {
+        return new Response(JSON.stringify(customShowcase), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    renderAbout();
+
+    const metrics = screen.getByLabelText('Architecture showcase metrics');
+    expect(await within(metrics).findByText('240')).toBeInTheDocument();
+
+    const pipeline = screen.getByLabelText('Interactive architecture pipeline explorer');
+    const inspector = within(pipeline).getByTestId('architecture-stage-inspector');
+
+    fireEvent.click(within(pipeline).getByRole('button', { name: /Spring Boot 3 Modular API/i }));
+    expect(within(inspector).getByText('240')).toBeInTheDocument();
+    expect(within(inspector).getByText('48')).toBeInTheDocument();
+    expect(within(inspector).getByText('15')).toBeInTheDocument();
+    expect(
+      within(inspector).getByText(
+        /CurriculumSeedRunner seeds 240 algorithms across 15 categories, 4 courses, 30 lessons, and 18 challenges/i,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      within(pipeline).getByRole('button', { name: /Gemini \+ 256-Doc RAG & Redis Cache/i }),
+    );
+    expect(within(inspector).getByText('256')).toBeInTheDocument();
+    expect(
+      within(inspector).getByText(/grounds context across 256 DSA documents/i),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back cleanly to FALLBACK_SHOWCASE when /api/v1/public/showcase payload is missing required fields', async () => {
+    const malformedShowcase = {
+      totalAlgorithms: 999,
+      liveTraceCount: 99,
+      categoryCount: 99,
+      // Missing courseCount, lessonCount, challengeCount, ragDocumentCount
+      algorithms: FALLBACK_SHOWCASE.algorithms,
+      courses: FALLBACK_SHOWCASE.courses,
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/v1/health')) {
+        return new Response(JSON.stringify({ status: 'UP', timestamp: '2026-12-14T00:00:00Z' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/api/v1/public/showcase')) {
+        return new Response(JSON.stringify(malformedShowcase), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    renderAbout();
+
+    expect(await screen.findByText('API: UP')).toBeInTheDocument();
+    const metrics = screen.getByLabelText('Architecture showcase metrics');
+    expect(within(metrics).queryByText('999')).not.toBeInTheDocument();
+    expect(
+      within(metrics).getByText(String(FALLBACK_SHOWCASE.totalAlgorithms)),
+    ).toBeInTheDocument();
+    expect(
+      within(metrics).getByText(String(FALLBACK_SHOWCASE.ragDocumentCount)),
+    ).toBeInTheDocument();
   });
 
   it('switches across all 5 sandbox threat scenarios and updates code, Docker flags, and verdict badge', () => {
@@ -187,19 +282,22 @@ describe('AboutPage interactive architecture & sandbox defense explorer', () => 
     ).toBeInTheDocument();
     expect(within(inspector).getByText('--network=none')).toBeInTheDocument();
     expect(within(inspector).getByText('--cap-drop=ALL')).toBeInTheDocument();
-    expect(within(inspector).getByText('SECURITY_VIOLATION')).toBeInTheDocument();
+    expect(within(inspector).getByText('seccomp-jvm21.json (EPERM)')).toBeInTheDocument();
+    expect(within(inspector).getByText('RUNTIME_ERROR')).toBeInTheDocument();
 
     // Scenario 3: Stdout Verdict Forge / Nonce Spoof
     fireEvent.click(forgeBtn);
     expect(forgeBtn).toHaveAttribute('aria-pressed', 'true');
     expect(within(inspector).getByText(/__AV_END__:fake-nonce/)).toBeInTheDocument();
+    expect(within(inspector).getByText('OutputStream.nullOutputStream()')).toBeInTheDocument();
     expect(within(inspector).getByText('MessageDigest.isEqual()')).toBeInTheDocument();
+    expect(within(inspector).getByText('SECURITY_VIOLATION')).toBeInTheDocument();
 
     // Scenario 4: Infinite Loop
     fireEvent.click(loopBtn);
     expect(loopBtn).toHaveAttribute('aria-pressed', 'true');
     expect(within(inspector).getByText(/while \(true\)/)).toBeInTheDocument();
-    expect(within(inspector).getByText('RUN_TIMEOUT_MS=3000')).toBeInTheDocument();
+    expect(within(inspector).getByText('SANDBOX_RUN_TIMEOUT_MS=3000')).toBeInTheDocument();
     expect(within(inspector).getByText('TIMEOUT')).toBeInTheDocument();
 
     // Scenario 5: Fork Bomb / Memory Exhaustion

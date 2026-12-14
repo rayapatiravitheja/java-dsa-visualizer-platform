@@ -14,6 +14,10 @@ export function isValidShowcaseResponse(payload: unknown): payload is PublicShow
     typeof candidate.totalAlgorithms === 'number' &&
     typeof candidate.liveTraceCount === 'number' &&
     typeof candidate.categoryCount === 'number' &&
+    typeof candidate.courseCount === 'number' &&
+    typeof candidate.lessonCount === 'number' &&
+    typeof candidate.challengeCount === 'number' &&
+    typeof candidate.ragDocumentCount === 'number' &&
     Array.isArray(candidate.algorithms) &&
     Array.isArray(candidate.courses)
   );

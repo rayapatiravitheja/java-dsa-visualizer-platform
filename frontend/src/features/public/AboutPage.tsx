@@ -262,7 +262,7 @@ export function AboutPage() {
             </CardHeader>
 
             <CardContent className="grid gap-6 border-t border-[var(--border)] pt-5 lg:grid-cols-3">
-              <div className="space-y-2.5">
+              <div className="min-w-0 space-y-2.5 break-words">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <Cpu className="h-4 w-4 text-[var(--primary)]" aria-hidden="true" />
                   <span>Architectural Flow</span>
@@ -279,7 +279,7 @@ export function AboutPage() {
                 </ol>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="min-w-0 space-y-2.5 break-words">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <ShieldCheck className="h-4 w-4 text-[var(--success)]" aria-hidden="true" />
                   <span>Enforced Guarantees</span>
@@ -297,7 +297,7 @@ export function AboutPage() {
                 </ul>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="min-w-0 space-y-2.5 break-words">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <Layers className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                   <span>Module Boundaries</span>

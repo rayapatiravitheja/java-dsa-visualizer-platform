@@ -1328,12 +1328,17 @@ test('Student workflow: theme, lesson completion, Visualizer custom input + BR-0
   await expect(exfilBtn).toHaveAttribute('aria-pressed', 'true');
   const threatInspector = simulator.getByTestId('sandbox-threat-inspector');
   await expect(threatInspector.getByText('--network=none', { exact: true })).toBeVisible();
-  await expect(threatInspector.getByText('SECURITY_VIOLATION', { exact: true })).toBeVisible();
+  await expect(
+    threatInspector.getByText('seccomp-jvm21.json (EPERM)', { exact: true }),
+  ).toBeVisible();
+  await expect(threatInspector.getByText('RUNTIME_ERROR', { exact: true })).toBeVisible();
 
   const loopBtn = simulator.getByRole('button', { name: /Infinite Loop O\(∞\)/i });
   await loopBtn.click();
   await expect(loopBtn).toHaveAttribute('aria-pressed', 'true');
-  await expect(threatInspector.getByText('RUN_TIMEOUT_MS=3000', { exact: true })).toBeVisible();
+  await expect(
+    threatInspector.getByText('SANDBOX_RUN_TIMEOUT_MS=3000', { exact: true }),
+  ).toBeVisible();
   await expect(threatInspector.getByText('TIMEOUT', { exact: true })).toBeVisible();
 
   await expect(page.getByText('Java Data Structures & Algorithms Foundations')).toBeVisible();

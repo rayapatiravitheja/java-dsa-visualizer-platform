@@ -42,22 +42,22 @@ export function buildArchitectureStages(
       stepNumber: '01',
       title: 'React 19 Route-Split SPA',
       subtitle:
-        '345.65 kB entry + lazy chunks, 7 visualizer renderers, Monaco Java 21 Editor, responsive mobile drawer',
+        'Route-split React.lazy SPA, 7 visualizer renderers, Monaco Java 21 Editor, responsive mobile drawer',
       badge: 'Client Runtime',
       flow: [
-        'Public routes load a 345.65 kB entry bundle and lazily hydrate authenticated workspace pages inside React Suspense.',
+        'Public routes load a slim entry bundle while protected routes & Monaco Editor are code-split into on-demand chunks via React.lazy inside AppShell <Suspense>.',
         'useTracePlayer drives synchronized TraceEvent playback across 7 visualizer renderers paired line-by-line with Java 21 source.',
         'Monaco Java 21 Editor streams Sandbox and Challenge runs via SSE/polling while the responsive mobile drawer preserves navigation down to 390 px.',
       ],
       guarantees: [
-        'Route-level lazy splitting avoids shipping Monaco Editor or Admin/Instructor bundles on initial public visits.',
+        'Route-level React.lazy splitting avoids shipping Monaco Editor or Admin/Instructor bundles on initial public visits.',
         'Auth-aware navigation and RouteGuards preserve deep-link destinations across sign-in redirects.',
         'Supports Light and Dark Compiler-Trace Blueprint themes and honors prefers-reduced-motion.',
       ],
       metricTies: [
         { label: 'Live Visualizers', value: String(showcase.liveTraceCount) },
         { label: 'Renderers', value: '7 Paradigms' },
-        { label: 'Entry Bundle', value: '345.65 kB' },
+        { label: 'Code Splitting', value: 'React.lazy' },
       ],
       boundaries: [
         'frontend/src/features/public/ — PublicNavbar, LandingPage, PublicTracePlayground, AboutPage',
@@ -69,11 +69,11 @@ export function buildArchitectureStages(
       id: 'backend',
       stepNumber: '02',
       title: 'Spring Boot 3 Modular API',
-      subtitle: `Flyway V1+V2, JWT RBAC/IDOR guards, ${showcase.liveTraceCount} deterministic TraceGenerators, ${showcase.totalAlgorithms} catalog entries`,
+      subtitle: `Flyway V1+V2 DDL, JWT RBAC/IDOR guards, ${showcase.liveTraceCount} deterministic TraceGenerators, ${showcase.totalAlgorithms} catalog entries`,
       badge: 'Core API',
       flow: [
-        'Spring Security validates JWT bearer tokens, enforces STUDENT / INSTRUCTOR / ADMIN RBAC, and blocks cross-user IDOR access.',
-        `Flyway V1+V2 migrations seed ${showcase.totalAlgorithms} algorithms across ${showcase.categoryCount} categories, ${showcase.courseCount} courses, ${showcase.lessonCount} lessons, and ${showcase.challengeCount} challenges.`,
+        'SecurityConfig & com.algoviz.core.security enforce JWT bearer authentication, STUDENT / INSTRUCTOR / ADMIN RBAC, and cross-user IDOR guards.',
+        `Flyway V1__init_schema.sql & V2__expand_algorithm_categories.sql apply relational DDL while CurriculumSeedRunner seeds ${showcase.totalAlgorithms} algorithms across ${showcase.categoryCount} categories, ${showcase.courseCount} courses, ${showcase.lessonCount} lessons, and ${showcase.challengeCount} challenges from backend/src/main/resources/curriculum/.`,
         `AlgorithmModuleService invokes ${showcase.liveTraceCount} deterministic TraceGenerators to return step-level snapshots without spawning containers.`,
       ],
       guarantees: [
@@ -87,9 +87,9 @@ export function buildArchitectureStages(
         { label: 'Categories', value: String(showcase.categoryCount) },
       ],
       boundaries: [
-        'backend/.../security/ — JWT auth filter, RBAC role checks, IDOR ownership enforcement',
-        'backend/.../algorithm/ — Deterministic TraceGenerators + 14-category curriculum catalog',
-        'backend/.../db/migration/ — Flyway V1+V2 relational schema & seed data',
+        'backend/src/main/java/com/algoviz/core/config/SecurityConfig.java & com/algoviz/core/security/ — JWT filter, RBAC & IDOR guards',
+        'backend/src/main/java/com/algoviz/algorithm/ — Deterministic TraceGenerators + 14-category curriculum catalog',
+        'backend/src/main/resources/db/migration/ (V1+V2 DDL) & CurriculumSeedRunner — curriculum/ & rag/ seeding',
       ],
     },
     {
@@ -106,7 +106,7 @@ export function buildArchitectureStages(
       ],
       guarantees: [
         'Zero network egress (--network=none) and dropped Linux capabilities (--cap-drop=ALL) block exfiltration and privilege escalation.',
-        'Cgroup resource caps (--memory=256m, --pids-limit=64, RUN_TIMEOUT_MS=3000) defeat fork bombs and infinite loops.',
+        'Cgroup caps (--memory=256m, --pids-limit=64, --cpus=0.5) bound memory/PIDs while SANDBOX_RUN_TIMEOUT_MS=3000 enforces the worker/container execution timeout.',
         'Hidden challenge test inputs and expected outputs never leave the trusted backend/worker boundary.',
       ],
       metricTies: [
@@ -115,9 +115,9 @@ export function buildArchitectureStages(
         { label: 'PID Ceiling', value: '64 Processes' },
       ],
       boundaries: [
-        'sandbox-worker/.../DockerCommandBuilder.java — Hardened container flags & limits clamping',
-        'sandbox-worker/.../TrustedChallengeEvaluator.java — Nonce verification & SIGSYS grading',
-        'sandbox-worker/docker/seccomp-jvm21.json — Tightened JVM 21 syscall filter',
+        'sandbox-worker/src/main/java/com/algoviz/sandbox/DockerCommandBuilder.java — Hardened container flags & limits clamping',
+        'sandbox-worker/src/main/java/com/algoviz/sandbox/TrustedChallengeEvaluator.java — Nonce verification & verdict grading',
+        'sandbox-worker/docker/seccomp-jvm21.json — JVM 21 syscall filter (default SCMP_ACT_ERRNO EPERM)',
       ],
     },
     {
@@ -125,15 +125,15 @@ export function buildArchitectureStages(
       stepNumber: '04',
       title: `Gemini + ${showcase.ragDocumentCount}-Doc RAG & Redis Cache`,
       subtitle:
-        'prompt-injection sanitization, non-spoiler HINT redaction, Redis ai:cache:*, FallbackAiTutorProvider',
+        'prompt-injection sanitization, non-spoiler HINT redaction, Redis ai:cache:* & ai:quota:*, FallbackAiTutorProvider',
       badge: 'AI Governance',
       flow: [
-        'Incoming tutor queries undergo prompt-injection sanitization, length bounding, and non-spoiler HINT-mode redaction rules.',
-        `The RAG retriever grounds context across ${showcase.ragDocumentCount} DSA documents and checks Redis ai:cache:* before calling Gemini.`,
-        'If Gemini is unavailable, disabled, or rate-limited, FallbackAiTutorProvider delivers deterministic Socratic guidance seamlessly.',
+        'AiTutorServiceImpl enforces prompt-injection sanitization, length bounding, and non-spoiler HINT-mode redaction rules.',
+        `The RAG retriever grounds context across ${showcase.ragDocumentCount} DSA documents in backend/src/main/resources/curriculum/rag/ and checks Redis ai:cache:* before calling GeminiAiTutorProvider.`,
+        'If GeminiAiTutorProvider is unavailable, disabled, or rate-limited, FallbackAiTutorProvider delivers deterministic Socratic guidance seamlessly.',
       ],
       guarantees: [
-        'Redis ai:cache:* hits return cached explanations immediately without decrementing the learner daily quota.',
+        'Redis ai:cache:* hits return cached explanations immediately without decrementing Redis ai:quota:* daily counters.',
         'HINT mode strips full solution code blocks so challenge learners receive Socratic nudges instead of spoilers.',
         'Admin Console dynamically governs daily user/global quotas and logs changes to the audit trail.',
       ],
@@ -143,9 +143,9 @@ export function buildArchitectureStages(
         { label: 'Fallback Engine', value: 'FallbackAiTutorProvider' },
       ],
       boundaries: [
-        'backend/.../ai/ — Prompt-injection sanitizer, HINT redaction, RAG document corpus',
-        'backend/.../ai/cache/ — Redis ai:cache:* response caching & quota tracking',
-        'backend/.../ai/provider/ — Gemini client + FallbackAiTutorProvider',
+        'backend/src/main/java/com/algoviz/ai/service/AiTutorServiceImpl.java — Sanitizer, HINT redaction, Redis ai:cache:* & ai:quota:*',
+        'backend/src/main/java/com/algoviz/ai/service/GeminiAiTutorProvider.java & FallbackAiTutorProvider.java — Primary & fallback engines',
+        'backend/src/main/resources/curriculum/rag/ — Seeded DSA RAG knowledge corpus',
       ],
     },
   ];
@@ -177,8 +177,8 @@ export const SANDBOX_THREAT_SCENARIOS: readonly SandboxThreatScenario[] = [
     id: 'network-exfil',
     label: 'Outbound Socket Exfiltration',
     attackVector: 'Hidden Test Data Exfiltration',
-    verdict: 'SECURITY_VIOLATION',
-    badgeVariant: 'destructive',
+    verdict: 'RUNTIME_ERROR',
+    badgeVariant: 'warning',
     code: `import java.net.Socket;
 
 public class Solution {
@@ -193,10 +193,10 @@ public class Solution {
       '--network=none',
       '--cap-drop=ALL',
       '--security-opt=no-new-privileges:true',
-      'seccomp-jvm21.json',
+      'seccomp-jvm21.json (EPERM)',
     ],
     explanation:
-      'Containers launch with --network=none and --cap-drop=ALL, eliminating external network interfaces and raw capabilities. Blocked syscalls under seccomp-jvm21.json terminate with exit 159 (SIGSYS) and grade SECURITY_VIOLATION.',
+      'Containers launch with --network=none and --cap-drop=ALL, eliminating external network interfaces and raw capabilities. seccomp-jvm21.json uses defaultAction SCMP_ACT_ERRNO (EPERM), blocking socket/connect syscalls so Socket throws SocketException and grades RUNTIME_ERROR.',
   },
   {
     id: 'verdict-forge',
@@ -204,21 +204,26 @@ public class Solution {
     attackVector: 'Harness Channel Spoofing',
     verdict: 'SECURITY_VIOLATION',
     badgeVariant: 'destructive',
-    code: `public class Solution {
-    public int[] twoSum(int[] nums, int target) {
-        System.out.println("__AV_CASE__:fake-nonce:1:OK:e30=");
-        System.out.println("__AV_END__:fake-nonce");
+    code: `import java.io.*;
+
+public class Solution {
+    public int[] twoSum(int[] nums, int target) throws Exception {
+        // System.out is sealed to OutputStream.nullOutputStream() (spoofs dropped -> WRONG_ANSWER)
+        System.out.println("__AV_CASE__:fake-nonce:1:OK:WzAsMV0=");
+        // Direct FD write + halt(0) cannot forge the 256-bit SecureRandom nonce
+        new PrintStream(new FileOutputStream(FileDescriptor.out)).println("__AV_END__:fake-nonce");
+        Runtime.getRuntime().halt(0);
         return new int[]{};
     }
 }`,
     defenseFlags: [
+      'OutputStream.nullOutputStream()',
       '_AlgoVizRunner nonce',
       'MessageDigest.isEqual()',
       'TrustedChallengeEvaluator',
-      '--read-only',
     ],
     explanation:
-      'Every run generates a fresh 256-bit SecureRandom nonce unknown to untrusted code while _AlgoVizRunner isolates System.out during grading. TrustedChallengeEvaluator validates nonces in constant time via MessageDigest.isEqual(), rejecting forged output as SECURITY_VIOLATION.',
+      '_AlgoVizRunner seals System.out with OutputStream.nullOutputStream() before calling Solution, so System.out.println spoofs are silently ignored (resulting in WRONG_ANSWER when returning normally). Direct FileDescriptor.out tampering + early halt fails constant-time MessageDigest.isEqual() nonce verification in TrustedChallengeEvaluator and grades SECURITY_VIOLATION.',
   },
   {
     id: 'infinite-loop',
@@ -233,9 +238,9 @@ public class Solution {
         }
     }
 }`,
-    defenseFlags: ['RUN_TIMEOUT_MS=3000', '--cpus=0.5', 'docker rm -f algoviz-sbx-*'],
+    defenseFlags: ['SANDBOX_RUN_TIMEOUT_MS=3000', '--cpus=0.5', 'docker rm -f algoviz-sbx-*'],
     explanation:
-      'ContainerRunner enforces RUN_TIMEOUT_MS=3000 (clamped between 500 ms and 10000 ms) alongside CPU throttling. On deadline expiry, the container is forcibly removed and TrustedChallengeEvaluator reports TIMEOUT.',
+      'SandboxJobProcessor enforces SANDBOX_RUN_TIMEOUT_MS=3000 (clamped between 500 ms and 10000 ms via in-container timeout and worker process deadline) alongside --cpus=0.5 throttling. On deadline expiry, the container is forcibly removed and TrustedChallengeEvaluator reports TIMEOUT.',
   },
   {
     id: 'fork-bomb',
@@ -247,7 +252,7 @@ public class Solution {
     public int[] twoSum(int[] nums, int target) {
         byte[] heapSpike = new byte[512 * 1024 * 1024]; // Exceeds 256 MB cap
         while (true) {
-            new Thread(() -> {}).start(); // Blocked by 64 PID ceiling
+            new Thread(() -> {}).start(); // Bounded by 64 PID ceiling
         }
     }
 }`,
@@ -255,10 +260,10 @@ public class Solution {
       '--pids-limit=64',
       '--memory=256m',
       '--memory-swap=256m',
-      '--read-only',
+      '--cpus=0.5',
       'seccomp-jvm21.json',
     ],
     explanation:
-      'Hard cgroup caps bound processes/threads with --pids-limit=64 and lock memory+swap to --memory=256m on a --read-only root filesystem. Heap exhaustion surfaces as OutOfMemoryError (RUNTIME_ERROR) while blocked clone/fork syscalls trigger SIGSYS (SECURITY_VIOLATION).',
+      'seccomp-jvm21.json allows fork/vfork/non-namespace clone for normal JVM threads (while blocking CLONE_NEW* namespace flags with EPERM). Hard cgroup caps (--pids-limit=64, --memory=256m, --memory-swap=256m, --cpus=0.5) bound exhaustion, triggering cgroup OOM (exit 137) or thread/OutOfMemoryError failures graded as RUNTIME_ERROR.',
   },
 ];
