@@ -1,8 +1,8 @@
 # AlgoViz Java — User Manual
 
 **Document ID:** AVJ-DOC-20  
-**Version:** 1.1  
-**Date:** 2026-12-13  
+**Version:** 1.2  
+**Date:** 2026-12-14  
 **Project:** AlgoViz Java – AI-Powered Interactive Java Data Structures and Algorithms Learning Platform  
 **Audience:** Students, Instructors, and Platform Administrators
 
@@ -10,7 +10,11 @@
 
 ## 1. Getting Started & Navigation Overview
 
-AlgoViz Java opens at the public landing page (`/`) and platform overview (`/about`). From the navigation bar, visitors can switch between **Light** and **Dark** themes, inspect live platform health status, sign in (`/login`), or register a new learner account (`/register`).
+AlgoViz Java opens at two interactive public entry pages backed by live platform showcase data (`GET /api/v1/public/showcase`):
+- **Interactive Home (`/`):** Features a live multi-paradigm **Trace Playground** (`Bubble Sort`, `KMP String`, `0/1 Knapsack`, and `N-Queens` powered by `POST /api/v1/public/trace-preview` with offline fallback), a filterable **14-Category Directory Explorer** across all `209` seeded algorithms with direct deep links to `/visualizer/:slug` and `/sandbox`, and live platform telemetry counters.
+- **System Architecture (`/about`):** Features an interactive **4-Stage Architecture Pipeline Explorer**, a **Sandbox Threat Defense Simulator** illustrating real Docker/JVM isolation guards (`--network=none`, `seccomp-jvm21.json` `SCMP_ACT_ERRNO`, `SANDBOX_RUN_TIMEOUT_MS=3000`, `_AlgoVizRunner` nonce verification), and the `3` seeded progression courses.
+
+From the shared navigation bar (`PublicNavbar`), visitors can switch between **Light** and **Dark** themes, inspect live platform health (`API: UP`), sign in (`/login`), or register a new learner account (`/register`). Once signed in, the public header automatically displays quick-launch shortcuts to `Dashboard`, `Visualizer`, `Sandbox`, and `Courses`, and protected deep links clicked while signed out resume cleanly after login.
 
 > [!NOTE]
 > Self-registration always provisions a **Student (`STUDENT`)** account. **Instructor** accounts are created or promoted by a platform **Administrator**.

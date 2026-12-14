@@ -1,11 +1,11 @@
 # AlgoViz Java — Master Test Report
 
 **Document ID:** AVJ-DOC-17  
-**Version:** 1.2  
-**Date:** 2026-12-13  
+**Version:** 1.3  
+**Date:** 2026-12-14  
 **Project:** AlgoViz Java – AI-Powered Interactive Java Data Structures and Algorithms Learning Platform  
 **Author:** Individual Capstone Developer  
-**Status:** Complete Platform Upgrade Verified Across All Modules & Live Docker Sandbox  
+**Status:** Interactive Public Showcase & Platform Upgrade Verified Across All Modules, Docker Stack & Chrome  
 
 ---
 
@@ -15,18 +15,18 @@ Current verification runs establish functional behavior across the **14-category
 
 | Test Suite | Command / Runner | Scope | Result |
 | :--- | :--- | :--- | :--- |
-| **Backend Static Analysis & JUnit 5 Suite** | `backend/mvnw -B spotless:check checkstyle:check test` | 29 test classes (Services, WebMvc controllers, 39 algorithm trace generators & 209-entry catalog, 3-course curriculum + 212 RAG docs, OpenAPI parity, RBAC/IDOR, 25-user benchmark) | **116 / 116 passed** (0 Checkstyle violations, Spotless clean) |
+| **Backend Static Analysis & JUnit 5 Suite** | `backend/mvnw -B spotless:check checkstyle:check test` | 30 test classes (Services, WebMvc controllers, Public showcase & allowlisted trace preview, 39 algorithm trace generators & 209-entry catalog, 3-course curriculum + 212 RAG docs, OpenAPI parity, RBAC/IDOR, 25-user benchmark) | **122 / 122 passed** (0 Checkstyle violations, Spotless clean) |
 | **Sandbox Worker Static Analysis & Pen-Tests** | `sandbox-worker/mvnw -B spotless:check checkstyle:check test` | 7 test classes (Docker args, Seccomp allowlist, Real-JVM harness & adversarial attacks, All 9 expansion challenge harness tests, Output caps, Worker loop, Redis password URI) | **16 / 16 passed** (0 Checkstyle violations, Spotless clean) |
-| **Frontend Static Checks, Build & Vitest** | `npm run format:check && npm run lint && npm run typecheck && npm test && npm run build` | Prettier, ESLint, TypeScript `tsc -b`, 12 Vitest suites (`jsdom`), route-split Vite production bundle | **46 / 46 passed** (12/12 files; 2,284 Vite modules, 345.65 kB entry + lazy chunks) |
-| **Frontend Playwright Chromium E2E** | `npm run test:e2e` | Real headless Chromium against production `vite preview` server (`http://127.0.0.1:4173`) | **2 / 2 workflows passed** (20.0 s; API mocked at network boundary via `page.route`) |
-| **Live Docker Compose & Containerized Sandbox** | `docker compose up -d --build` + `psql` + live REST & `algoviz-sandbox-worker` | Live PostgreSQL 16 + Redis 7 + Spring Boot backend + `algoviz-sandbox-worker` (`--network=none` Java 21 runtime) + Nginx frontend | **Passed** (`3` courses, `21` lessons, `11` challenges, `8` quizzes, `209` algorithms / `39` live traces, `212` RAG slugs, live freeform `COMPLETED` + `ACCEPTED` 3/3 & 4/4) |
+| **Frontend Static Checks, Build & Vitest** | `npm run format:check && npm run lint && npm run typecheck && npm test && npm run build` | Prettier, ESLint, TypeScript `tsc -b`, 15 Vitest suites (`jsdom`), route-split Vite production bundle | **63 / 63 passed** (15/15 files; 2,288 Vite modules, 446.34 kB entry + lazy chunks) |
+| **Frontend Playwright Chromium E2E** | `npm run test:e2e` | Real headless Chromium against production `vite preview` server (`http://127.0.0.1:4173`) | **2 / 2 workflows passed** (16.3 s; API mocked at network boundary via `page.route`) |
+| **Live Docker Compose, Sandbox & Chrome E2E** | `docker compose up -d --build` + `psql` + live REST & Chrome DevTools | Live PostgreSQL 16 + Redis 7 + Spring Boot (`209` algs, `39` live traces, `212` RAG slugs, `/api/v1/public/showcase` + `403`/`401` guards) + `algoviz-sandbox-worker` + Chrome UI (`/`, `/about`, `/visualizer`) | **Passed** (`0` JS console errors, `0` failed network responses `>= 400`, freeform `COMPLETED` + `ACCEPTED` 3/3 & 4/4) |
 | **Backend Testcontainers Suite (`@Tag("integration")`)** | `backend/mvnw -B verify` | `DatabaseRedisFlywayIntegrationTest` (Testcontainers ephemeral lifecycle) | **Not re-run standalone** *(superseded by live Docker Compose `postgres` + `redis` + Flyway `V2` verification above)* |
 
 ---
 
 ## 2. Backend Module Test Matrix (`backend/`)
 
-All `29` Surefire test classes (`116` test methods) passed with zero failures, errors, or skips:
+All `30` Surefire test classes (`122` test methods) passed with zero failures, errors, or skips:
 
 | Test Class | Cases | Covered Scope | Source Link |
 | :--- | :---: | :--- | :--- |
@@ -43,6 +43,7 @@ All `29` Surefire test classes (`116` test methods) passed with zero failures, e
 | `AnalyticsControllerTest` | 1 | Summary, topic mastery, and recommendation endpoints | [AnalyticsControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/analytics/web/AnalyticsControllerTest.java) |
 | `AuthServiceTest` | 4 | Register `STUDENT` role lock, BCrypt hashing, refresh rotation & Redis revocation | [AuthServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/auth/service/AuthServiceTest.java) |
 | `AuthControllerTest` | 3 | Register/login validation, cookie/token envelopes, password change revocation | [AuthControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/auth/web/AuthControllerTest.java) |
+| `PublicShowcaseControllerTest` | 5 | Unauthenticated `GET /api/v1/public/showcase` (200, zero PII), allowlisted `POST /api/v1/public/trace-preview` (`200`), non-allowlisted `403 PREVIEW_NOT_ALLOWED`, validation `400`, and `401` method enforcement | [PublicShowcaseControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/core/web/PublicShowcaseControllerTest.java) |
 | `HealthControllerTest` | 2 | `/api/v1/health` status check | [HealthControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/core/web/HealthControllerTest.java) |
 | `ExecutionResultPollerTest` | 1 | Redis sandbox result queue consumer | [ExecutionResultPollerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/execution/service/ExecutionResultPollerTest.java) |
 | `ExecutionServiceTest` | 4 | Freeform enqueue, Redis rate limit `429`, non-owner `403`, idempotent result application | [ExecutionServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/execution/service/ExecutionServiceTest.java) |
@@ -52,7 +53,7 @@ All `29` Surefire test classes (`116` test methods) passed with zero failures, e
 | `InstructorServiceTest` | 3 | Draft-to-publish lifecycle & Redis `ai:cache:*` eviction | [InstructorServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/instructor/service/InstructorServiceTest.java) |
 | `InstructorControllerTest` | 2 | `403` for `STUDENT`, full course/topic/lesson/challenge/quiz authoring routes | [InstructorControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/instructor/web/InstructorControllerTest.java) |
 | `CurriculumSeedRunnerTest` | 1 | Loads 3 courses, 8 topics, 21 lessons across all 14 categories, 11 challenges, 8 quizzes, and 212 standalone RAG docs covering all 209 catalog slugs | [CurriculumSeedRunnerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/learning/seed/CurriculumSeedRunnerTest.java) |
-| `LearningServiceTest` | 7 | Draft exclusion, idempotent completion, course cache eviction, publish-only RAG chunk indexing, paragraph splitting, canonical slug alias lookup | [LearningServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/learning/service/LearningServiceTest.java) |
+| `LearningServiceTest` | 8 | Draft exclusion, idempotent completion, null-safe public course listing, course cache eviction, publish-only RAG chunk indexing, paragraph splitting, canonical slug alias lookup | [LearningServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/learning/service/LearningServiceTest.java) |
 | `PracticeServiceTest` | 8 | Hidden test stripping, publish sample requirement, quiz scoring/validation, topic-slug quiz fallback, verdict sync | [PracticeServiceTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/practice/service/PracticeServiceTest.java) |
 | `ChallengeAndAssessmentControllerTest` | 1 | Assessment pre-submit withholding of `correctOptionId` and `explanationMarkdown` | [ChallengeAndAssessmentControllerTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/practice/web/ChallengeAndAssessmentControllerTest.java) |
 | `OpenApiContractParityTest` | 2 | Validates all `>= 50` `/api/v1/*` paths/methods, expanded `AlgorithmCategory` enum values, and `TraceRequest` schema fields in `docs/API_SPECIFICATION.yaml` | [OpenApiContractParityTest.java](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/backend/src/test/java/com/algoviz/qa/OpenApiContractParityTest.java) |
@@ -78,20 +79,21 @@ All `7` Surefire classes (`16` tests) passed with `0` failures and `0` Checkstyl
 
 ## 4. Frontend Unit & Playwright E2E Coverage (`frontend/`)
 
-- **Vitest (`12` files / `46` tests passed in `44.58 s`):** Covers shared UI primitives, API client refresh/error handling, Auth & RBAC guards, Dashboard/Learning, Visualization playback (`useTracePlayer`, all 7 renderers: `ArrayBarRenderer`, `GraphRenderer`, `LinearStructureRenderer`, `TreeRenderer`, `StringPatternRenderer` including Rabin-Karp hashes & Z-Algorithm Z-Box/Z-Array/mismatch highlights, `DpGridRenderer`, `BacktrackingBoardRenderer` including N-Queens & `subsets-power-set` index cursor/actions, 14-category `AlgorithmCatalogBrowser`, dynamic `textInput`/`patternInput`/`valuesInput`/scalar/array inputs & `0–15` Capacity W validation, Reference-Only view & `Try in Java Sandbox` `Main.java` wrapping/pre-fill, `/visualizer` directory reset), Java Sandbox (`location.key` mounted navigation sync & 404 draft reset) & AI Tutor Drawer, Challenge/Assessment/Analytics pages, Instructor Studio, Admin Console, and `React.lazy` `<Suspense>` route resolution inside `AppShell` without unmounting navigation/tutor chrome.
-- **Playwright Chromium E2E ([algoviz-e2e.spec.ts](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/frontend/e2e/algoviz-e2e.spec.ts), `2` comprehensive workflows passed in `20.0 s` against `vite preview` build):**
-  1. Landing API health badge -> dark theme toggle -> login -> lesson completion -> Bubble Sort Visualizer custom array (`5,1,4,2`) -> `DONE` step -> `BR-002` validation -> Dijkstra graph switch -> KMP `StringPatternRenderer` & N-Queens `BacktrackingBoardRenderer` -> Reference-Only `tim-sort` -> Sandbox Java run (`COMPLETED` + stdout `<pre>` `42`) -> AI Tutor Drawer (`Practice Q (P2)` + `Fallback Mode`).
+- **Vitest (`15` files / `63` tests passed in `20.92 s`):** Covers shared UI primitives, API client refresh/error handling, Auth & RBAC guards + query/hash deep-link preservation & open-redirect rejection, `PublicNavbar` (live health & auth-aware bar), `LandingPage` + 4-paradigm `PublicTracePlayground` + 14-category explorer, `AboutPage` 4-stage pipeline + 5 sandbox threat simulator scenarios, Dashboard/Learning, Visualization playback (`useTracePlayer`, all 7 renderers), Java Sandbox & AI Tutor Drawer, Challenge/Assessment/Analytics pages, Instructor Studio, Admin Console, and `React.lazy` `<Suspense>` route resolution inside `AppShell`.
+- **Playwright Chromium E2E ([algoviz-e2e.spec.ts](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/frontend/e2e/algoviz-e2e.spec.ts), `2` comprehensive workflows passed in `16.3 s` against `vite preview` build):**
+  1. Landing `/` playground tab switching + live trace preview + 14-category explorer + `/about` pipeline & threat simulator -> login -> lesson completion -> Bubble Sort Visualizer custom array (`5,1,4,2`) -> `DONE` step -> `BR-002` validation -> Dijkstra graph switch -> KMP `StringPatternRenderer` & N-Queens `BacktrackingBoardRenderer` -> Reference-Only `tim-sort` -> Sandbox Java run (`COMPLETED` + stdout `<pre>` `42`) -> AI Tutor Drawer (`Practice Q (P2)` + `Fallback Mode`).
   2. Two Sum challenge hidden-test isolation + `3/3` submit -> MCQ Assessment (`100%`) -> Analytics earned badge -> `STUDENT` blocked from `/admin` and `/instructor` -> Admin quota update & audit logs -> Instructor publish toggle -> `390x844` mobile layout overflow check (`scrollWidth <= clientWidth`).
 
 ---
 
-## 5. Live Docker Verification & Containerized Sandbox Smoke Check
+## 5. Live Docker Verification & Chrome Interactive Audit
 
-- **Live Stack Verification (`2026-12-13`, `algoviz-postgres`, `algoviz-redis`, `algoviz-backend`, `algoviz-sandbox-worker`, `algoviz-frontend`):**
-  - PostgreSQL counts confirmed via `psql`: **`3`** courses, **`8`** topics, **`21`** lessons, **`11`** coding challenges, **`8`** quizzes, **`209`** catalog algorithms (**`39`** `trace_supported=true`, **`170`** reference-only), and **`212`** distinct `algorithm_slug` RAG documents.
-  - Live REST checks verified `kmp-pattern-matching` (`51` steps), `zero-one-knapsack` (`38` steps), `n-queens` (`40` steps), and grounded RAG citation (`"Convex Hull (Jarvis March)"`) on catalog-only `convex-hull-jarvis-march`.
-  - Live containerized Docker sandbox (`algoviz-java-runtime:21`, `--network=none`) executed and graded real Java 21 submissions end-to-end:
-    - Freeform `Main.java` (`stdin: Sandbox21OK`): `COMPLETED` in `7,956 ms` (`stdout: LIVE:Sandbox21OK`).
-    - Coding challenge `two-sum-java`: `COMPLETED` / `ACCEPTED` (`3/3`) in `7,862 ms`.
-    - Coding challenge `kmp-first-occurrence-java`: `COMPLETED` / `ACCEPTED` (`4/4`) in `7,808 ms`.
-- **Interactive Chrome DevTools Inspection (`/visualizer`):** Previous `chrome_devtools` MCP `list_pages` call timed out awaiting Chrome's `"Allow remote debugging?"` approval prompt (functional UI paths are covered end-to-end by Playwright Chromium tests above).
+- **Live Public Showcase & Stack Verification (`2026-12-14`):**
+  - Unauthenticated `GET /api/v1/public/showcase`: `200 OK` returning `209` algorithms, `39` live traces, `14` categories, `3` courses, `21` lessons, `11` challenges, and `212` RAG slugs.
+  - Unauthenticated `POST /api/v1/public/trace-preview`: `200 OK` for allowlisted slugs (`kmp-pattern-matching` `51` steps, `n-queens` `122` steps), `403` for non-allowlisted `tim-sort`, and `401` preserved on `/api/v1/algorithms`.
+  - Live containerized Docker sandbox (`algoviz-java-runtime:21`, `--network=none`): previously verified end-to-end freeform `Main.java` (`COMPLETED` in `7,956 ms`), `two-sum-java` (`ACCEPTED 3/3` in `7,862 ms`), and `kmp-first-occurrence-java` (`ACCEPTED 4/4` in `7,808 ms`).
+- **Interactive Chrome Audit (`/` & `/about` via Chrome DevTools on `2026-12-14`):**
+  - Verified logged-out `/`: `API: UP`, Dark/Light theme toggle, live telemetry, all 4 `PublicTracePlayground` tabs + `POST /api/v1/public/trace-preview` (`KMP` `43` steps, `N-Queens 5` `122` steps with `Next`/`Play`/`Reset`), and 14-category directory filters (`Sorting (11)` -> `Live Trace Only` -> search `Quick`).
+  - Verified `/about`: all 4 architecture pipeline stages, all 5 sandbox threat scenarios, and all 3 seeded progression courses.
+  - Verified post-login auth-aware `PublicNavbar` quick launch bar (`Dashboard`, `Visualizer`, `Sandbox`, `Courses`) and `Open Full Visualizer` deep-link (`/visualizer/bubble-sort`).
+  - Audited Chrome DevTools console & network across 39 requests: **0 JS console errors/warnings** and **0 failed network responses (`status >= 400`)**.
