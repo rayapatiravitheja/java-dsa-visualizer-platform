@@ -328,14 +328,27 @@ public class LearningServiceImpl implements LearningModuleService {
 
     @Override
     public Set<UUID> findCompletedLessonIdsByUser(UUID userId) {
+        if (userId == null) {
+            return Set.of();
+        }
         return completionRepository.findByUserId(userId).stream()
                 .map(LessonCompletionEntity::getLessonId)
                 .collect(Collectors.toSet());
     }
 
     @Override
+    public long countPublishedCourses() {
+        return courseRepository.countByStatus(PublishStatus.PUBLISHED);
+    }
+
+    @Override
     public long countPublishedLessons() {
         return lessonRepository.countByStatus(PublishStatus.PUBLISHED);
+    }
+
+    @Override
+    public long countDistinctRagSlugs() {
+        return ragChunkRepository.countDistinctAlgorithmSlugs();
     }
 
     @Override

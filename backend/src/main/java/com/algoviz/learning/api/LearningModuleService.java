@@ -136,7 +136,11 @@ public interface LearningModuleService {
 
     Set<UUID> findCompletedLessonIdsByUser(UUID userId);
 
+    long countPublishedCourses();
+
     long countPublishedLessons();
+
+    long countDistinctRagSlugs();
 
     long countCompletedLessons(UUID userId);
 

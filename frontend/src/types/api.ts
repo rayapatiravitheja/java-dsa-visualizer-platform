@@ -96,6 +96,37 @@ export interface HealthStatusResponse {
   timestamp: string;
 }
 
+export interface PublicCourseSummary {
+  slug: string;
+  title: string;
+  description: string;
+  difficulty: CourseDifficulty;
+  topicCount: number;
+  lessonCount: number;
+}
+
+export interface PublicShowcaseResponse {
+  totalAlgorithms: number;
+  liveTraceCount: number;
+  categoryCount: number;
+  courseCount: number;
+  lessonCount: number;
+  challengeCount: number;
+  ragDocumentCount: number;
+  featuredSlugs: string[];
+  algorithms: AlgorithmSummary[];
+  courses: PublicCourseSummary[];
+}
+
+export interface PublicTracePreviewRequest {
+  slug: string;
+  arrayInput?: number[];
+  targetValue?: number | null;
+  textInput?: string | null;
+  patternInput?: string | null;
+  valuesInput?: number[] | null;
+}
+
 export interface UserProfile {
   id: string;
   email: string;

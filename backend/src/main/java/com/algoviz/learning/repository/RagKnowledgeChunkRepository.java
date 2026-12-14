@@ -20,6 +20,9 @@ public interface RagKnowledgeChunkRepository extends JpaRepository<RagKnowledgeC
 
     List<RagKnowledgeChunkEntity> findByAlgorithmSlugOrderByChunkIndexAsc(String algorithmSlug);
 
+    @Query("SELECT COUNT(DISTINCT c.algorithmSlug) FROM RagKnowledgeChunkEntity c WHERE c.algorithmSlug IS NOT NULL")
+    long countDistinctAlgorithmSlugs();
+
     @Query(
             value = """
                     SELECT * FROM rag_knowledge_chunks

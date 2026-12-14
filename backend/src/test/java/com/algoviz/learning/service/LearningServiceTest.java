@@ -3,6 +3,7 @@ package com.algoviz.learning.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -277,5 +278,33 @@ class LearningServiceTest {
 
         assertThat(heapResults).extracting(LearningModuleService.RagChunkDto::algorithmSlug).containsExactly("heap");
         assertThat(avlResults).extracting(LearningModuleService.RagChunkDto::algorithmSlug).containsExactly("avl-tree");
+    }
+
+    @Test
+    void listPublishedCoursesWithNullUserSkipsCompletionQueryAndCountsDelegateCleanly() {
+        CourseEntity course = new CourseEntity();
+        org.springframework.test.util.ReflectionTestUtils.setField(course, "id", UUID.randomUUID());
+        course.setSlug("java-dsa-foundations");
+        course.setTitle("Java DSA Foundations");
+        course.setDescription("Core Java DSA");
+        course.setDifficulty(com.algoviz.learning.domain.CourseDifficulty.BEGINNER);
+        course.setSortOrder(1);
+        course.setStatus(PublishStatus.PUBLISHED);
+
+        when(courseRepository.findByStatus(eq(PublishStatus.PUBLISHED), any()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(course)));
+        when(topicRepository.findByCourseIdAndStatusOrderBySortOrderAsc(course.getId(), PublishStatus.PUBLISHED))
+                .thenReturn(List.of());
+        when(courseRepository.countByStatus(PublishStatus.PUBLISHED)).thenReturn(3L);
+        when(ragChunkRepository.countDistinctAlgorithmSlugs()).thenReturn(212L);
+
+        var page = learningService.listPublishedCourses(
+                null, null, org.springframework.data.domain.PageRequest.of(0, 20));
+
+        assertThat(page.items()).hasSize(1);
+        assertThat(page.items().get(0).completedLessonCount()).isZero();
+        verify(completionRepository, never()).findByUserId(any());
+        assertThat(learningService.countPublishedCourses()).isEqualTo(3L);
+        assertThat(learningService.countDistinctRagSlugs()).isEqualTo(212L);
     }
 }

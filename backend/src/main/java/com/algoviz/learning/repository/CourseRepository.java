@@ -20,4 +20,6 @@ public interface CourseRepository extends JpaRepository<CourseEntity, UUID> {
     Page<CourseEntity> findByStatus(PublishStatus status, Pageable pageable);
 
     Page<CourseEntity> findByStatusAndDifficulty(PublishStatus status, CourseDifficulty difficulty, Pageable pageable);
+
+    long countByStatus(PublishStatus status);
 }
