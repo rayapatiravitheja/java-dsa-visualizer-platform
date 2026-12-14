@@ -287,7 +287,7 @@ export interface TraceResponse {
 }
 
 export interface TraceRequest {
-  arrayInput?: number[];
+  arrayInput?: number[] | null;
   targetValue?: number | null;
   graphInput?: Record<string, unknown> | null;
   textInput?: string | null;

@@ -44,8 +44,8 @@ Preserve crisp accessibility & test hooks (`AlgoViz Java`, heading `Interactive 
      - `N-Queens` (`n-queens`): interactive board size (`4–6`) & live backtracking chessboard.
      - Built-in **Play / Pause**, **Step Back / Forward**, **Reset**, step explanation banner, synchronized active Java line bar, and **`Open Full Visualizer ->`** link (`/visualizer/${slug}`).
 2. **Section 2 — Interactive 14-Category Directory Explorer:**
-   - Compact filterable directory powered by `/api/v1/public/showcase` (`ALGORITHM_CATEGORIES`), offering 14 category pills with live counts, **All / Live Trace Only / Reference** toggle, and keyword search.
-   - Selecting any algorithm displays its purpose/complexity/stability preview card with one-click deep links: **`Open in Visualizer`** (`/visualizer/${slug}`) and **`Try in Sandbox`** (`/sandbox`, pre-loading wrapped `Main.java` for authenticated users or cleanly preserving navigation intent through `/login` via router state).
+   - Compact filterable directory powered by `/api/v1/public/showcase` (`ALGORITHM_CATEGORIES`), offering 14 category pills with live counts, a 3-way **All / Live Trace Only / Reference Only** segmented filter, and keyword search.
+   - Each algorithm card displays its `subCategory`, `timeComplexity`, `spaceComplexity`, and `stable` (`Stable` / `Unstable` when non-null) badges alongside two deep links: **`Visualize`** (`/visualizer/${slug}`, which provides per-algorithm **`Try in Java Sandbox`** pre-wrapping the algorithm's reference Java code) and **`Explore Sandbox`** (`/sandbox`, opening the standalone Java 21 sandbox — `PublicShowcaseResponse` intentionally keeps `AlgorithmSummary` compact without sending 209 full Java source strings anonymously).
 3. **Section 3 — Platform Capabilities Strip:**
    - Clean 4-pillar summary linking visitors to Visualization, Isolated Sandbox, RAG AI Tutor, and Mastery Analytics.
 

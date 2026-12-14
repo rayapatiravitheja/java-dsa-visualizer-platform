@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthContext';
@@ -235,22 +235,221 @@ describe('LandingPage and PublicTracePlayground', () => {
     expect(within(directory).getByText('Bucket Sort')).toBeInTheDocument();
     expect(within(directory).queryByText('N-Queens')).not.toBeInTheDocument();
 
-    // Toggle Live Trace Only hides Bucket Sort (traceSupported: false)
-    fireEvent.click(within(directory).getByLabelText(/Live Trace Only/i));
+    // Verify 3-way segmented filter (All / Live Trace Only / Reference Only) + Space/Stable badges
+    const allFilterBtn = within(directory).getByRole('button', { name: /^All$/i });
+    const liveFilterBtn = within(directory).getByRole('button', { name: /^Live Trace Only$/i });
+    const refFilterBtn = within(directory).getByRole('button', { name: /^Reference Only$/i });
+    expect(allFilterBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(directory).getByText('Space: O(n + k)')).toBeInTheDocument();
+    expect(within(directory).getByText('Unstable')).toBeInTheDocument();
+
+    fireEvent.click(liveFilterBtn);
+    expect(liveFilterBtn).toHaveAttribute('aria-pressed', 'true');
     expect(within(directory).getByText('Bubble Sort')).toBeInTheDocument();
     expect(within(directory).queryByText('Bucket Sort')).not.toBeInTheDocument();
+
+    fireEvent.click(refFilterBtn);
+    expect(refFilterBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(within(directory).getByText('Bucket Sort')).toBeInTheDocument();
+    expect(within(directory).queryByText('Bubble Sort')).not.toBeInTheDocument();
+
+    fireEvent.click(allFilterBtn);
+    expect(within(directory).getByText('Bubble Sort')).toBeInTheDocument();
 
     // Verify Visualize deep-link href
     const visualizeLinks = within(directory).getAllByRole('link', { name: /^Visualize$/i });
     expect(visualizeLinks[0]).toHaveAttribute('href', '/visualizer/bubble-sort');
 
-    // Switch back to All and search by keyword
+    // Switch back to All category, test Show all N matches toggle & Reset Filters
     fireEvent.click(within(tablist).getByRole('tab', { name: /^All \(/i }));
+    const showAllBtn = within(directory).getByRole('button', { name: /Show all \d+ matches/i });
+    fireEvent.click(showAllBtn);
+    expect(
+      within(directory).getByRole('button', { name: /Show fewer algorithms/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(within(directory).getByLabelText('Search platform algorithms'), {
+      target: { value: 'nonexistent-xyz-alg' },
+    });
+    expect(
+      within(directory).getByText('No algorithms match your current filters.'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(directory).getByRole('button', { name: /Reset Filters/i }));
+    expect(within(directory).getByText('Linear Search')).toBeInTheDocument();
+
+    // Search by keyword
     fireEvent.change(within(directory).getByLabelText('Search platform algorithms'), {
       target: { value: 'dijkstra' },
     });
     expect(within(directory).getByText("Dijkstra's Shortest Path")).toBeInTheDocument();
     expect(within(directory).queryByText('Bubble Sort')).not.toBeInTheDocument();
+  });
+
+  it('rejects blank Capacity W and Board Size without calling trace-preview', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 404 }));
+
+    renderLanding();
+
+    const playground = screen.getByTestId('public-trace-playground');
+
+    fireEvent.click(within(playground).getByRole('tab', { name: /0\/1 Knapsack/i }));
+    fireEvent.change(within(playground).getByLabelText(/Capacity W/i), { target: { value: '' } });
+    fireEvent.click(within(playground).getByRole('button', { name: /Run Live Trace/i }));
+    expect(
+      await within(playground).findByText('Capacity W must be an integer between 0 and 15.'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(playground).getByRole('tab', { name: /N-Queens/i }));
+    fireEvent.change(within(playground).getByLabelText(/Board Size/i), {
+      target: { value: '   ' },
+    });
+    fireEvent.click(within(playground).getByRole('button', { name: /Run Live Trace/i }));
+    expect(
+      await within(playground).findByText('Board Size must be an integer between 4 and 6.'),
+    ).toBeInTheDocument();
+
+    const previewCalls = fetchSpy.mock.calls.filter((call) =>
+      String(call[0]).includes('/api/v1/public/trace-preview'),
+    );
+    expect(previewCalls).toHaveLength(0);
+  });
+
+  it('isolates per-tab async running state, step playback, and offline notices across tab switches', async () => {
+    let resolvePendingPreview!: (value: Response) => void;
+    const pendingPreviewPromise = new Promise<Response>((resolve) => {
+      resolvePendingPreview = resolve;
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes('/api/v1/public/trace-preview')) {
+        return pendingPreviewPromise;
+      }
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    });
+
+    renderLanding();
+
+    const playground = screen.getByTestId('public-trace-playground');
+
+    // Start live trace on Bubble Sort (leaves promise pending)
+    fireEvent.click(within(playground).getByRole('button', { name: /Run Live Trace/i }));
+    expect(within(playground).getByRole('button', { name: /Run Live Trace/i })).toBeDisabled();
+
+    // Switch to KMP String while Bubble Sort request is still in-flight
+    fireEvent.click(within(playground).getByRole('tab', { name: /KMP String/i }));
+    expect(within(playground).getByRole('button', { name: /Run Live Trace/i })).not.toBeDisabled();
+
+    // Advance KMP String to Step 2
+    fireEvent.click(within(playground).getByRole('button', { name: 'Next step' }));
+    expect(within(playground).getByText('Step 2 / 7')).toBeInTheDocument();
+
+    // Resolve Bubble Sort request with 500 error (offline fallback) while user is on KMP tab
+    await act(async () => {
+      resolvePendingPreview(new Response('{}', { status: 500 }));
+      await pendingPreviewPromise;
+    });
+
+    // KMP tab keeps Step 2 and does NOT show Bubble Sort's offline notice
+    expect(within(playground).getByText('Step 2 / 7')).toBeInTheDocument();
+    expect(
+      within(playground).queryByText('Live trace preview offline — showing built-in trace.'),
+    ).not.toBeInTheDocument();
+
+    // Switch back to Bubble Sort tab and confirm its offline notice is preserved there
+    fireEvent.click(within(playground).getByRole('tab', { name: /Bubble Sort/i }));
+    expect(
+      await within(playground).findByText('Live trace preview offline — showing built-in trace.'),
+    ).toBeInTheDocument();
+    expect(within(playground).getByText('Step 1 / 8')).toBeInTheDocument();
+  });
+
+  it('runs live trace previews for KMP, 0/1 Knapsack, and N-Queens and falls back on network failure', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/v1/public/trace-preview')) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { slug?: string };
+        if (body.slug === 'kmp-pattern-matching') {
+          const resp: TraceResponse = {
+            algorithmSlug: 'kmp-pattern-matching',
+            referenceJavaCode: '// kmp',
+            totalSteps: 1,
+            steps: [
+              {
+                stepIndex: 0,
+                operationType: 'FOUND',
+                activeLine: 1,
+                stateSnapshot: { text: 'abcde', pattern: 'cd', lps: [0, 0] },
+                variables: { matchIndex: 2 },
+                explanation: 'KMP live matched cd',
+                metrics: { comparisons: 3, swaps: 0, steps: 1 },
+              },
+            ],
+          };
+          return new Response(JSON.stringify(resp), { status: 200 });
+        }
+        if (body.slug === 'zero-one-knapsack') {
+          const resp: TraceResponse = {
+            algorithmSlug: 'zero-one-knapsack',
+            referenceJavaCode: '// knapsack',
+            totalSteps: 1,
+            steps: [
+              {
+                stepIndex: 0,
+                operationType: 'DONE',
+                activeLine: 1,
+                stateSnapshot: {
+                  rows: ['0', 'I1'],
+                  cols: ['0', '1', '2'],
+                  cells: [
+                    [0, 0, 0],
+                    [0, 1, 1],
+                  ],
+                },
+                variables: { maxValue: 1 },
+                explanation: 'Knapsack live optimal 1',
+                metrics: { comparisons: 2, swaps: 0, steps: 1 },
+              },
+            ],
+          };
+          return new Response(JSON.stringify(resp), { status: 200 });
+        }
+        if (body.slug === 'n-queens') {
+          return Promise.reject(new Error('Network down'));
+        }
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    renderLanding();
+    const playground = screen.getByTestId('public-trace-playground');
+
+    // KMP live trace
+    fireEvent.click(within(playground).getByRole('tab', { name: /KMP String/i }));
+    fireEvent.change(within(playground).getByLabelText(/^Text$/i), { target: { value: 'abcde' } });
+    fireEvent.change(within(playground).getByLabelText(/^Pattern$/i), { target: { value: 'cd' } });
+    fireEvent.click(within(playground).getByRole('button', { name: /Run Live Trace/i }));
+    expect(await within(playground).findByText('KMP live matched cd')).toBeInTheDocument();
+
+    // 0/1 Knapsack live trace
+    fireEvent.click(within(playground).getByRole('tab', { name: /0\/1 Knapsack/i }));
+    fireEvent.change(within(playground).getByLabelText(/Capacity W/i), { target: { value: '2' } });
+    fireEvent.click(within(playground).getByRole('button', { name: /Run Live Trace/i }));
+    expect(await within(playground).findByText('Knapsack live optimal 1')).toBeInTheDocument();
+
+    // N-Queens offline fallback notice
+    fireEvent.click(within(playground).getByRole('tab', { name: /N-Queens/i }));
+    fireEvent.change(within(playground).getByLabelText(/Board Size/i), { target: { value: '5' } });
+    fireEvent.click(within(playground).getByRole('button', { name: /Run Live Trace/i }));
+    expect(
+      await within(playground).findByText('Live trace preview offline — showing built-in trace.'),
+    ).toBeInTheDocument();
+
+    expect(
+      fetchSpy.mock.calls.filter((c) => String(c[0]).includes('/api/v1/public/trace-preview')),
+    ).toHaveLength(3);
   });
 
   it('renders auth-aware workspace CTAs when user is authenticated', () => {

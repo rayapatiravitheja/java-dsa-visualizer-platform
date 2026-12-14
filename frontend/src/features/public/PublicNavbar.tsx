@@ -37,8 +37,13 @@ export function PublicNavbar({ healthStatus }: PublicNavbarProps) {
     let active = true;
     apiRequest<HealthStatusResponse>('/api/v1/health', { skipAuth: true, skipRefresh: true })
       .then((res) => {
-        if (active) {
+        if (!active) {
+          return;
+        }
+        if (res?.status === 'UP' || res?.status === 'DEGRADED') {
           setFetchedHealth(res.status);
+        } else {
+          setFetchedHealth('DEGRADED');
         }
       })
       .catch(() => {

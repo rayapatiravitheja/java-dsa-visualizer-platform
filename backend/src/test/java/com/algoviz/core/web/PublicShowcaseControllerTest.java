@@ -1,5 +1,7 @@
 package com.algoviz.core.web;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -7,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,6 +17,7 @@ import com.algoviz.algorithm.api.AlgorithmModuleService;
 import com.algoviz.algorithm.domain.AlgorithmCategory;
 import com.algoviz.algorithm.domain.PriorityTier;
 import com.algoviz.core.config.SecurityConfig;
+import com.algoviz.core.exception.ApiException;
 import com.algoviz.core.security.JwtAuthenticationFilter;
 import com.algoviz.core.security.JwtService;
 import com.algoviz.core.security.RestAccessDeniedHandler;
@@ -132,6 +136,7 @@ class PublicShowcaseControllerTest {
 
         mockMvc.perform(get("/api/v1/public/showcase"))
                 .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", allOf(containsString("max-age=60"), containsString("public"))))
                 .andExpect(jsonPath("$.totalAlgorithms").value(4))
                 .andExpect(jsonPath("$.liveTraceCount").value(3))
                 .andExpect(jsonPath("$.categoryCount").value(3))
@@ -196,6 +201,67 @@ class PublicShowcaseControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.algorithmSlug").value("kmp-pattern-matching"))
                 .andExpect(jsonPath("$.totalSteps").value(1));
+
+        AlgorithmModuleService.TraceResponse knapsackResponse = new AlgorithmModuleService.TraceResponse(
+                "zero-one-knapsack",
+                "public static int knapsack01(int[] weights, int[] values, int capacity) { return 0; }",
+                1,
+                List.of(new AlgorithmModuleService.TraceStep(
+                        0,
+                        AlgorithmModuleService.TraceOperationType.DONE,
+                        1,
+                        Map.of("rows", List.of("0", "I1"), "cols", List.of("0", "1"), "cells", List.of(List.of(0, 0), List.of(0, 1))),
+                        Map.of("maxValue", 1),
+                        "Optimal value 1",
+                        new AlgorithmModuleService.TraceMetrics(2, 0, 1))));
+        when(algorithmService.generateTrace(eq("zero-one-knapsack"), any())).thenReturn(knapsackResponse);
+
+        mockMvc.perform(post("/api/v1/public/trace-preview")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "slug": "zero-one-knapsack", "arrayInput": [1, 3], "valuesInput": [1, 4], "targetValue": 4 }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.algorithmSlug").value("zero-one-knapsack"))
+                .andExpect(jsonPath("$.totalSteps").value(1));
+
+        AlgorithmModuleService.TraceResponse nQueensResponse = new AlgorithmModuleService.TraceResponse(
+                "n-queens",
+                "public static List<List<String>> solveNQueens(int n) { return List.of(); }",
+                1,
+                List.of(new AlgorithmModuleService.TraceStep(
+                        0,
+                        AlgorithmModuleService.TraceOperationType.FOUND,
+                        1,
+                        Map.of("n", 4, "board", List.of(".Q..", "...Q", "Q...", "..Q.")),
+                        Map.of("solutionsCount", 1),
+                        "Solved 4-Queens",
+                        new AlgorithmModuleService.TraceMetrics(4, 0, 1))));
+        when(algorithmService.generateTrace(eq("n-queens"), any())).thenReturn(nQueensResponse);
+
+        mockMvc.perform(post("/api/v1/public/trace-preview")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "slug": "n-queens", "targetValue": 4 }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.algorithmSlug").value("n-queens"))
+                .andExpect(jsonPath("$.totalSteps").value(1));
+    }
+
+    @Test
+    void tracePreviewPropagates400InvalidInputFromAlgorithmGenerator() throws Exception {
+        when(algorithmService.generateTrace(eq("n-queens"), any()))
+                .thenThrow(ApiException.badRequest("INVALID_INPUT", "N-Queens board size n must be between 4 and 6"));
+
+        mockMvc.perform(post("/api/v1/public/trace-preview")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "slug": "n-queens", "targetValue": 99 }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.message").value("N-Queens board size n must be between 4 and 6"));
     }
 
     @Test

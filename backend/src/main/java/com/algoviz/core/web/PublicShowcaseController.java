@@ -13,11 +13,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -76,7 +79,7 @@ public class PublicShowcaseController {
             @Size(min = 1, max = 30) List<@NotNull @Min(0) @Max(9999) Integer> valuesInput) {}
 
     @GetMapping("/showcase")
-    public PublicShowcaseResponse getShowcase() {
+    public ResponseEntity<PublicShowcaseResponse> getShowcase() {
         List<AlgorithmModuleService.AlgorithmSummary> algorithms = algorithmService.listAlgorithms(null, null, null);
         long liveTraceCount = algorithms.stream()
                 .filter(AlgorithmModuleService.AlgorithmSummary::traceSupported)
@@ -95,7 +98,7 @@ public class PublicShowcaseController {
                         c.slug(), c.title(), c.description(), c.difficulty(), c.topicCount(), c.lessonCount()))
                 .toList();
 
-        return new PublicShowcaseResponse(
+        PublicShowcaseResponse response = new PublicShowcaseResponse(
                 algorithms.size(),
                 liveTraceCount,
                 categoryCount,
@@ -106,6 +109,9 @@ public class PublicShowcaseController {
                 FEATURED_SLUGS,
                 algorithms,
                 courses);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofSeconds(60)).cachePublic())
+                .body(response);
     }
 
     @PostMapping("/trace-preview")

@@ -35,6 +35,14 @@ import type {
 
 const INITIAL_VISIBLE_LIMIT = 12;
 
+type TraceSupportFilter = 'ALL' | 'LIVE' | 'REFERENCE';
+
+const TRACE_FILTER_OPTIONS: readonly { value: TraceSupportFilter; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  { value: 'LIVE', label: 'Live Trace Only' },
+  { value: 'REFERENCE', label: 'Reference Only' },
+];
+
 const CATEGORY_ORDER = new Map<AlgorithmCategory, number>(
   ALGORITHM_CATEGORIES.map((meta, idx) => [meta.category, idx]),
 );
@@ -57,7 +65,7 @@ export function LandingPage() {
   const [showcase, setShowcase] = useState<PublicShowcaseResponse>(FALLBACK_SHOWCASE);
   const [activeCategory, setActiveCategory] = useState<'ALL' | AlgorithmCategory>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
-  const [liveTraceOnly, setLiveTraceOnly] = useState(false);
+  const [traceFilter, setTraceFilter] = useState<TraceSupportFilter>('ALL');
   const [showAllMatches, setShowAllMatches] = useState(false);
 
   useEffect(() => {
@@ -110,7 +118,10 @@ export function LandingPage() {
   const filteredAlgorithms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matched = showcase.algorithms.filter((item) => {
-      if (liveTraceOnly && !item.traceSupported) {
+      if (traceFilter === 'LIVE' && !item.traceSupported) {
+        return false;
+      }
+      if (traceFilter === 'REFERENCE' && item.traceSupported) {
         return false;
       }
       if (
@@ -132,7 +143,7 @@ export function LandingPage() {
       return true;
     });
     return sortByCurriculum(matched);
-  }, [activeCategory, liveTraceOnly, searchQuery, showcase.algorithms]);
+  }, [activeCategory, searchQuery, showcase.algorithms, traceFilter]);
 
   const visibleAlgorithms = showAllMatches
     ? filteredAlgorithms
@@ -291,18 +302,35 @@ export function LandingPage() {
                 />
               </div>
 
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium select-none">
-                <input
-                  type="checkbox"
-                  checked={liveTraceOnly}
-                  onChange={(e) => {
-                    setLiveTraceOnly(e.target.checked);
-                    setShowAllMatches(false);
-                  }}
-                  className="h-3.5 w-3.5 accent-[var(--primary)]"
-                />
-                <span>Live Trace Only</span>
-              </label>
+              <div
+                role="group"
+                aria-label="Filter by trace availability"
+                className="inline-flex overflow-hidden rounded-md border border-[var(--border)] bg-[var(--card)]"
+              >
+                {TRACE_FILTER_OPTIONS.map((option, idx) => {
+                  const isPressed = traceFilter === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={isPressed}
+                      onClick={() => {
+                        setTraceFilter(option.value);
+                        setShowAllMatches(false);
+                      }}
+                      className={`cursor-pointer px-3 py-1.5 text-xs font-medium transition-colors ${
+                        idx > 0 ? 'border-l border-[var(--border)]' : ''
+                      } ${
+                        isPressed
+                          ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
+                          : 'text-[var(--foreground)] hover:bg-[var(--muted)]'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -365,7 +393,7 @@ export function LandingPage() {
                   onClick={() => {
                     setActiveCategory('ALL');
                     setSearchQuery('');
-                    setLiveTraceOnly(false);
+                    setTraceFilter('ALL');
                     setShowAllMatches(false);
                   }}
                 >
@@ -396,8 +424,20 @@ export function LandingPage() {
                       </CardHeader>
 
                       <CardContent className="flex flex-col justify-between gap-3 pt-1">
-                        <div className="rounded-md border border-[var(--border)] bg-[var(--muted)]/50 px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)]">
-                          Time: {alg.timeComplexity}
+                        <div className="space-y-1.5">
+                          <div className="rounded-md border border-[var(--border)] bg-[var(--muted)]/50 px-2.5 py-1.5 font-mono text-xs text-[var(--foreground)]">
+                            Time: {alg.timeComplexity}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="outline" className="font-mono text-[11px]">
+                              Space: {alg.spaceComplexity}
+                            </Badge>
+                            {alg.stable !== null ? (
+                              <Badge variant={alg.stable ? 'primary' : 'outline'}>
+                                {alg.stable ? 'Stable' : 'Unstable'}
+                              </Badge>
+                            ) : null}
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">

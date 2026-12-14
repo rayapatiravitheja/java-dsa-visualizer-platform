@@ -1,8 +1,8 @@
 # AlgoViz Java — Empirical Performance & Concurrency Benchmark Report
 
 **Document ID:** AVJ-DOC-19  
-**Version:** 1.1  
-**Date:** 2026-12-13  
+**Version:** 1.2  
+**Date:** 2026-12-14  
 **Project:** AlgoViz Java – AI-Powered Interactive Java Data Structures and Algorithms Learning Platform  
 **Author:** Individual Capstone Developer  
 **Status:** Complete Platform Upgrade Verification Updated *(25-User Concurrent Suite Across All 39 Generators + Live Docker Sandbox & Vite Route Splitting)*  
@@ -42,9 +42,9 @@ Measured on `2026-12-13` from [Step17EmpiricalBenchmarkTest.java](file:///c:/Use
   - All three live Docker container executions stayed under the `8,000 ms` container-turnaround budget while running ephemeral `--network=none`, `--cap-drop=ALL`, seccomp-confined JVMs.
 
 ### 2.3 Frontend Route-Split Production Bundle & Chromium E2E Timing
-Observed from `npm run build` (`vite build`, `2,288` modules in `1.83 s`) and Playwright Chromium E2E ([algoviz-e2e.spec.ts](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/frontend/e2e/algoviz-e2e.spec.ts)):
-- **Route-Split Production Chunks (`React.lazy`):** Protected feature routes (`VisualizerPage` `41.80 kB`, `MonacoJavaEditor` `16.23 kB`, `InstructorStudioPage` `16.00 kB`, `AdminConsolePage` `12.12 kB`, `ChallengeWorkspacePage` `7.22 kB`, `AnalyticsPage` `7.15 kB`, `JavaSandboxPage` `6.59 kB`, `StudentDashboardPage` `5.27 kB`, `AssessmentPage` `4.77 kB`, `ProfileSettingsPage` `4.00 kB`, `CourseDetailPage` `3.62 kB`, `LessonViewerPage` `3.22 kB`, `CoursesCatalogPage` `2.66 kB`, `ChallengesCatalogPage` `2.54 kB`) are code-split via `React.lazy` inside `AppShell <Suspense>`, with entry chunk `446.34 kB` (`131.77 kB` gzipped; including the interactive public 4-paradigm playground renderers) and CSS `44.92 kB` (`8.46 kB` gzipped).
-- **Playwright Real Chromium Multi-Page E2E:** `2 / 2` multi-step workflows completed in `16.3 s` total (`6.9 s` Student learning/visualizer/sandbox/AI + public `/` & `/about` interactive workflow; `5.1 s` Challenge/MCQ/Analytics/RBAC/Admin/Mobile workflow).
+Observed from `npm run build` (`vite build`, `2,288` modules in `1.99 s`) and Playwright Chromium E2E ([algoviz-e2e.spec.ts](file:///c:/Users/theja/Desktop/Java-Based%20Bytes%20Algorithms/frontend/e2e/algoviz-e2e.spec.ts)):
+- **Route-Split Production Chunks (`React.lazy`):** Protected feature routes (`VisualizerPage` `41.81 kB`, `AboutPage` `27.87 kB`, `MonacoJavaEditor` `16.23 kB`, `InstructorStudioPage` `16.00 kB`, `AdminConsolePage` `12.12 kB`, `ChallengeWorkspacePage` `7.23 kB`, `AnalyticsPage` `7.16 kB`, `JavaSandboxPage` `6.60 kB`, `StudentDashboardPage` `5.27 kB`, `AssessmentPage` `4.78 kB`, `ProfileSettingsPage` `4.00 kB`, `CourseDetailPage` `3.62 kB`, `LessonViewerPage` `3.22 kB`, `CoursesCatalogPage` `2.66 kB`, `ChallengesCatalogPage` `2.54 kB`) are code-split via `React.lazy` inside `<Suspense>`, with entry chunk `420.31 kB` (`125.04 kB` gzipped; including the interactive public 4-paradigm playground renderers) and CSS `44.92 kB` (`8.46 kB` gzipped).
+- **Playwright Real Chromium Multi-Page E2E:** `2 / 2` multi-step workflows completed in `24.8 s` total (`10.6 s` Student learning/visualizer/sandbox/AI + public `/` & `/about` interactive workflow; `6.9 s` Challenge/MCQ/Analytics/RBAC/Admin/Mobile workflow).
 
 ---
 

@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AiTutorProvider } from '@/features/ai-tutor/AiTutorContext';
 import { AiTutorDrawer } from '@/features/ai-tutor/AiTutorDrawer';
@@ -6,10 +6,13 @@ import { AuthProvider } from '@/features/auth/AuthContext';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { ProtectedRoute, RoleGuard } from '@/features/auth/RouteGuards';
-import { AboutPage } from '@/features/public/AboutPage';
 import { LandingPage } from '@/features/public/LandingPage';
-import { AppShell } from '@/shared/layout/AppShell';
+import { AppShell, RouteLoadingFallback } from '@/shared/layout/AppShell';
 import { ThemeProvider } from '@/shared/theme/ThemeContext';
+
+const AboutPage = lazy(() =>
+  import('@/features/public/AboutPage').then((m) => ({ default: m.AboutPage })),
+);
 
 const AdminConsolePage = lazy(() =>
   import('@/features/admin/AdminConsolePage').then((m) => ({ default: m.AdminConsolePage })),
@@ -63,7 +66,14 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
-      <Route path="/about" element={<AboutPage />} />
+      <Route
+        path="/about"
+        element={
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <AboutPage />
+          </Suspense>
+        }
+      />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
 

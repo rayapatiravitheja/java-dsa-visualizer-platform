@@ -91,10 +91,21 @@ export function PublicTracePlayground() {
     }),
   );
   const [liveSlugs, setLiveSlugs] = useState<Partial<Record<ShowcaseSlug, boolean>>>({});
-  const [running, setRunning] = useState(false);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const requestSeqRef = useRef(0);
+  const [runningSlugs, setRunningSlugs] = useState<Partial<Record<ShowcaseSlug, boolean>>>({});
+  const [validationErrors, setValidationErrors] = useState<
+    Partial<Record<ShowcaseSlug, string | null>>
+  >({});
+  const [statusNotices, setStatusNotices] = useState<Partial<Record<ShowcaseSlug, string | null>>>(
+    {},
+  );
+  const activeSlugRef = useRef<ShowcaseSlug>(activeSlug);
+  activeSlugRef.current = activeSlug;
+  const seqBySlugRef = useRef<Record<ShowcaseSlug, number>>({
+    'bubble-sort': 0,
+    'kmp-pattern-matching': 0,
+    'zero-one-knapsack': 0,
+    'n-queens': 0,
+  });
 
   const activeMeta = useMemo(
     () =>
@@ -105,6 +116,9 @@ export function PublicTracePlayground() {
 
   const activeTrace = tracesBySlug[activeSlug] ?? getFallbackPlaygroundTrace(activeSlug);
   const isLiveTrace = Boolean(liveSlugs[activeSlug]);
+  const isRunning = Boolean(runningSlugs[activeSlug]);
+  const validationError = validationErrors[activeSlug] ?? null;
+  const statusNotice = statusNotices[activeSlug] ?? null;
 
   const {
     stepIndex,
@@ -123,13 +137,12 @@ export function PublicTracePlayground() {
   } = useTracePlayer(activeTrace.steps);
 
   const handleSelectTab = (slug: ShowcaseSlug) => {
+    activeSlugRef.current = slug;
     setActiveSlug(slug);
-    setValidationError(null);
-    setStatusNotice(null);
   };
 
-  const buildRequestPayload = (): PublicTracePreviewRequest | string => {
-    if (activeSlug === 'bubble-sort') {
+  const buildRequestPayload = (targetSlug: ShowcaseSlug): PublicTracePreviewRequest | string => {
+    if (targetSlug === 'bubble-sort') {
       const parsed = parseArrayInput(arrayText);
       if (typeof parsed === 'string') {
         return parsed;
@@ -140,7 +153,7 @@ export function PublicTracePlayground() {
       };
     }
 
-    if (activeSlug === 'kmp-pattern-matching') {
+    if (targetSlug === 'kmp-pattern-matching') {
       const trimmedText = textInput.trim();
       const trimmedPattern = patternInput.trim();
       if (trimmedText.length === 0 || trimmedText.length > 64) {
@@ -156,8 +169,12 @@ export function PublicTracePlayground() {
       };
     }
 
-    if (activeSlug === 'zero-one-knapsack') {
-      const cap = Number(knapsackCapacityText);
+    if (targetSlug === 'zero-one-knapsack') {
+      const trimmedCap = knapsackCapacityText.trim();
+      if (!/^\d+$/.test(trimmedCap)) {
+        return 'Capacity W must be an integer between 0 and 15.';
+      }
+      const cap = Number(trimmedCap);
       if (!Number.isInteger(cap) || cap < 0 || cap > 15) {
         return 'Capacity W must be an integer between 0 and 15.';
       }
@@ -169,7 +186,11 @@ export function PublicTracePlayground() {
       };
     }
 
-    const size = Number(nQueensSizeText);
+    const trimmedSize = nQueensSizeText.trim();
+    if (!/^\d+$/.test(trimmedSize)) {
+      return 'Board Size must be an integer between 4 and 6.';
+    }
+    const size = Number(trimmedSize);
     if (!Number.isInteger(size) || size < 4 || size > 6) {
       return 'Board Size must be an integer between 4 and 6.';
     }
@@ -181,18 +202,18 @@ export function PublicTracePlayground() {
 
   const handleRunLiveTrace = async (event: FormEvent) => {
     event.preventDefault();
-    setValidationError(null);
-    setStatusNotice(null);
+    const targetSlug = activeSlug;
+    setValidationErrors((prev) => ({ ...prev, [targetSlug]: null }));
+    setStatusNotices((prev) => ({ ...prev, [targetSlug]: null }));
 
-    const payload = buildRequestPayload();
+    const payload = buildRequestPayload(targetSlug);
     if (typeof payload === 'string') {
-      setValidationError(payload);
+      setValidationErrors((prev) => ({ ...prev, [targetSlug]: payload }));
       return;
     }
 
-    const reqId = ++requestSeqRef.current;
-    const targetSlug = activeSlug;
-    setRunning(true);
+    const reqId = ++seqBySlugRef.current[targetSlug];
+    setRunningSlugs((prev) => ({ ...prev, [targetSlug]: true }));
 
     try {
       const res = await apiRequest<TraceResponse>('/api/v1/public/trace-preview', {
@@ -202,39 +223,55 @@ export function PublicTracePlayground() {
         skipRefresh: true,
       });
 
-      if (requestSeqRef.current !== reqId) {
+      if (seqBySlugRef.current[targetSlug] !== reqId) {
         return;
       }
 
       if (isValidTraceResponse(res)) {
         setTracesBySlug((prevTraces) => ({ ...prevTraces, [targetSlug]: res }));
         setLiveSlugs((prevFlags) => ({ ...prevFlags, [targetSlug]: true }));
-        first();
+        if (activeSlugRef.current === targetSlug) {
+          first();
+        }
       } else {
+        const fallback = getFallbackPlaygroundTrace(targetSlug);
         setTracesBySlug((prevTraces) => ({
           ...prevTraces,
-          [targetSlug]: getFallbackPlaygroundTrace(targetSlug),
+          [targetSlug]: { ...fallback, steps: [...fallback.steps] },
         }));
         setLiveSlugs((prevFlags) => ({ ...prevFlags, [targetSlug]: false }));
-        setStatusNotice('Live trace preview unavailable — showing built-in trace.');
+        setStatusNotices((prev) => ({
+          ...prev,
+          [targetSlug]: 'Live trace preview unavailable — showing built-in trace.',
+        }));
+        if (activeSlugRef.current === targetSlug) {
+          first();
+        }
       }
     } catch (err) {
-      if (requestSeqRef.current !== reqId) {
+      if (seqBySlugRef.current[targetSlug] !== reqId) {
         return;
       }
       if (err instanceof ApiClientError && err.status === 400) {
-        setValidationError(err.message);
+        setValidationErrors((prev) => ({ ...prev, [targetSlug]: err.message }));
       } else {
+        const fallback = getFallbackPlaygroundTrace(targetSlug);
         setTracesBySlug((prevTraces) => ({
           ...prevTraces,
-          [targetSlug]: getFallbackPlaygroundTrace(targetSlug),
+          [targetSlug]: { ...fallback, steps: [...fallback.steps] },
         }));
         setLiveSlugs((prevFlags) => ({ ...prevFlags, [targetSlug]: false }));
-        setStatusNotice('Live trace preview offline — showing built-in trace.');
+        setStatusNotices((prev) => ({
+          ...prev,
+          [targetSlug]: 'Live trace preview offline — showing built-in trace.',
+        }));
+        if (activeSlugRef.current === targetSlug) {
+          first();
+        }
       }
     } finally {
-      if (requestSeqRef.current === reqId) {
-        setRunning(false);
+      if (seqBySlugRef.current[targetSlug] === reqId) {
+        setRunningSlugs((prev) => ({ ...prev, [targetSlug]: false }));
       }
     }
   };
@@ -403,7 +440,7 @@ export function PublicTracePlayground() {
             </div>
           ) : null}
 
-          <Button type="submit" size="sm" loading={running}>
+          <Button type="submit" size="sm" loading={isRunning}>
             <Play className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Run Live Trace</span>
           </Button>

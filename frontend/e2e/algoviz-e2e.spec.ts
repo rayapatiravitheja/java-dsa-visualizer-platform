@@ -1296,6 +1296,14 @@ test('Student workflow: theme, lesson completion, Visualizer custom input + BR-0
   const directory = page.getByLabel('Interactive algorithm directory explorer');
   await directory.getByRole('tab', { name: /Sorting \(/i }).click();
   await expect(directory.getByText('Bubble Sort')).toBeVisible();
+  await expect(directory.getByText('Tim Sort (Java Arrays.sort for objects)')).toBeVisible();
+  await directory.getByRole('button', { name: 'Live Trace Only' }).click();
+  await expect(directory.getByText('Bubble Sort')).toBeVisible();
+  await expect(directory.getByText('Tim Sort (Java Arrays.sort for objects)')).not.toBeVisible();
+  await directory.getByRole('button', { name: 'Reference Only' }).click();
+  await expect(directory.getByText('Tim Sort (Java Arrays.sort for objects)')).toBeVisible();
+  await expect(directory.getByText('Bubble Sort')).not.toBeVisible();
+  await directory.getByRole('button', { name: 'All', exact: true }).click();
   await directory.getByRole('tab', { name: /^All \(/i }).click();
   await directory.getByLabel('Search platform algorithms').fill('dijkstra');
   await expect(directory.getByText('Dijkstra Shortest Path')).toBeVisible();
