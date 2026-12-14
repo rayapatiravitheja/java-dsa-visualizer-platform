@@ -46,6 +46,231 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
       });
     }
 
+    if (pathname === '/api/v1/public/showcase' && method === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          totalAlgorithms: 209,
+          liveTraceCount: 39,
+          categoryCount: 14,
+          courseCount: 3,
+          lessonCount: 21,
+          challengeCount: 11,
+          ragDocumentCount: 212,
+          featuredSlugs: ['bubble-sort', 'kmp-pattern-matching', 'zero-one-knapsack', 'n-queens'],
+          algorithms: [
+            {
+              slug: 'kadane-algorithm',
+              name: "Kadane's Algorithm",
+              category: 'ARRAYS_TECHNIQUES',
+              subCategory: null,
+              priorityTier: 'P0',
+              timeComplexity: 'O(n)',
+              spaceComplexity: 'O(1)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 4,
+            },
+            {
+              slug: 'bubble-sort',
+              name: 'Bubble Sort',
+              category: 'SORTING',
+              subCategory: null,
+              priorityTier: 'P0',
+              timeComplexity: 'O(n^2)',
+              spaceComplexity: 'O(1)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: true,
+              displayOrder: 1,
+            },
+            {
+              slug: 'tim-sort',
+              name: 'Tim Sort (Java Arrays.sort for objects)',
+              category: 'SORTING',
+              subCategory: null,
+              priorityTier: 'P1',
+              timeComplexity: 'Best O(n) | Avg O(n log n) | Worst O(n log n)',
+              spaceComplexity: 'O(n)',
+              isDsLab: false,
+              traceSupported: false,
+              stable: true,
+              displayOrder: 11,
+            },
+            {
+              slug: 'kmp-pattern-matching',
+              name: 'KMP (Knuth-Morris-Pratt)',
+              category: 'STRINGS',
+              subCategory: null,
+              priorityTier: 'P0',
+              timeComplexity: 'O(n + m)',
+              spaceComplexity: 'O(m)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 2,
+            },
+            {
+              slug: 'dijkstra',
+              name: 'Dijkstra Shortest Path',
+              category: 'GRAPH',
+              subCategory: '7.2 Shortest Path',
+              priorityTier: 'P2',
+              timeComplexity: 'O((V+E) log V)',
+              spaceComplexity: 'O(V+E)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 1,
+            },
+            {
+              slug: 'zero-one-knapsack',
+              name: '0/1 Knapsack',
+              category: 'DYNAMIC_PROGRAMMING',
+              subCategory: '8.2 2D DP',
+              priorityTier: 'P0',
+              timeComplexity: 'O(n * W)',
+              spaceComplexity: 'O(n * W)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 9,
+            },
+            {
+              slug: 'n-queens',
+              name: 'N-Queens',
+              category: 'BACKTRACKING',
+              subCategory: null,
+              priorityTier: 'P0',
+              timeComplexity: 'O(N!)',
+              spaceComplexity: 'O(N^2)',
+              isDsLab: false,
+              traceSupported: true,
+              stable: null,
+              displayOrder: 1,
+            },
+          ],
+          courses: [
+            {
+              slug: 'java-dsa-foundations',
+              title: 'Java Data Structures & Algorithms Foundations',
+              description:
+                'Master sorting, searching, linear structures, trees, and graphs in Java 21.',
+              difficulty: 'BEGINNER',
+              topicCount: 2,
+              lessonCount: 3,
+            },
+          ],
+        }),
+      });
+    }
+
+    if (pathname === '/api/v1/public/trace-preview' && method === 'POST') {
+      const body = req.postDataJSON() as {
+        slug?: string;
+        arrayInput?: number[];
+        textInput?: string;
+        patternInput?: string;
+        targetValue?: number;
+      };
+      if (body.slug === 'kmp-pattern-matching') {
+        const textVal = body.textInput ?? 'ababcabcabababd';
+        const patternVal = body.patternInput ?? 'ababd';
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            algorithmSlug: 'kmp-pattern-matching',
+            referenceJavaCode:
+              'public static List<Integer> kmpSearch(String text, String pattern) { return List.of(); }',
+            totalSteps: 1,
+            steps: [
+              {
+                stepIndex: 0,
+                activeLine: 1,
+                operationType: 'FOUND',
+                explanation: `Live preview matched "${patternVal}" in "${textVal}".`,
+                variables: { matchIndex: 0 },
+                metrics: { comparisons: 4, swaps: 0, steps: 1 },
+                stateSnapshot: {
+                  text: textVal,
+                  pattern: patternVal,
+                  textIndex: Math.max(0, textVal.length - 1),
+                  patternIndex: Math.max(0, patternVal.length - 1),
+                  patternOffset: 0,
+                  matchedIndices: [0],
+                  auxArray: new Array(patternVal.length).fill(0),
+                  auxLabel: 'LPS',
+                },
+              },
+            ],
+          }),
+        });
+      }
+      if (body.slug === 'n-queens') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            algorithmSlug: 'n-queens',
+            referenceJavaCode:
+              'public static List<List<String>> solveNQueens(int n) { return List.of(); }',
+            totalSteps: 1,
+            steps: [
+              {
+                stepIndex: 0,
+                activeLine: 1,
+                operationType: 'DONE',
+                explanation: `Live preview N-Queens complete for n=${body.targetValue ?? 4}.`,
+                variables: { n: body.targetValue ?? 4, solutionsCount: 2 },
+                metrics: { comparisons: 16, swaps: 0, steps: 1 },
+                stateSnapshot: {
+                  board: [
+                    [0, 1, 0, 0],
+                    [0, 0, 0, 1],
+                    [1, 0, 0, 0],
+                    [0, 0, 1, 0],
+                  ],
+                  row: -1,
+                  col: -1,
+                  conflicts: [],
+                  solutionsCount: 2,
+                },
+              },
+            ],
+          }),
+        });
+      }
+      const arr = body.arrayInput ?? [5, 1, 4, 2, 8];
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          algorithmSlug: body.slug ?? 'bubble-sort',
+          referenceJavaCode: 'public static void bubbleSort(int[] arr) {}',
+          totalSteps: 1,
+          steps: [
+            {
+              stepIndex: 0,
+              activeLine: 1,
+              operationType: 'DONE',
+              explanation: 'Live preview trace ready.',
+              variables: { n: arr.length },
+              metrics: { comparisons: 4, swaps: 2, steps: 1 },
+              stateSnapshot: {
+                array: [...arr].sort((a, b) => a - b),
+                activeIndices: [],
+                sortedIndices: arr.map((_, idx) => idx),
+                pivotIndex: null,
+              },
+            },
+          ],
+        }),
+      });
+    }
+
     if (pathname === '/api/v1/auth/login' && method === 'POST') {
       const body = req.postDataJSON() as { identifier?: string };
       if (body.identifier?.includes('admin')) {
@@ -1036,6 +1261,26 @@ test('Student workflow: theme, lesson completion, Visualizer custom input + BR-0
   await expect(page.getByText('API: UP')).toBeVisible();
   await page.getByRole('button', { name: /Toggle color theme/i }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
+
+  // Interactive multi-paradigm playground & 14-category explorer on /
+  const playground = page.getByTestId('public-trace-playground');
+  await expect(playground.getByTestId('array-bar-renderer')).toBeVisible();
+  await playground.getByRole('tab', { name: /KMP String/i }).click();
+  await expect(playground.getByTestId('string-pattern-renderer')).toBeVisible();
+  await playground.getByLabel(/^Text$/i).fill('ababc');
+  await playground.getByLabel(/^Pattern$/i).fill('abc');
+  await playground.getByRole('button', { name: /Run Live Trace/i }).click();
+  await expect(playground.getByText('Live preview matched "abc" in "ababc".')).toBeVisible();
+
+  await playground.getByRole('tab', { name: /N-Queens/i }).click();
+  await expect(playground.getByTestId('backtracking-renderer')).toBeVisible();
+
+  const directory = page.getByLabel('Interactive algorithm directory explorer');
+  await directory.getByRole('tab', { name: /Sorting \(/i }).click();
+  await expect(directory.getByText('Bubble Sort')).toBeVisible();
+  await directory.getByRole('tab', { name: /^All \(/i }).click();
+  await directory.getByLabel('Search platform algorithms').fill('dijkstra');
+  await expect(directory.getByText('Dijkstra Shortest Path')).toBeVisible();
 
   await page.goto('/login');
   await page.getByLabel(/Email or Username/i).fill('ada');

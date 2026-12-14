@@ -8,9 +8,16 @@ export interface CodeBlockProps {
   activeLine?: number;
   title?: string;
   className?: string;
+  bodyClassName?: string;
 }
 
-export function CodeBlock({ code, activeLine, title = 'Java 21', className }: CodeBlockProps) {
+export function CodeBlock({
+  code,
+  activeLine,
+  title = 'Java 21',
+  className,
+  bodyClassName,
+}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
   const linesContainerRef = useRef<HTMLDivElement | null>(null);
   const lines = code.split('\n');
@@ -60,7 +67,10 @@ export function CodeBlock({ code, activeLine, title = 'Java 21', className }: Co
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </Button>
       </div>
-      <div ref={linesContainerRef} className="overflow-x-auto p-2 font-mono text-xs leading-6">
+      <div
+        ref={linesContainerRef}
+        className={cn('overflow-x-auto p-2 font-mono text-xs leading-6', bodyClassName)}
+      >
         {lines.map((line, index) => {
           const lineNumber = index + 1;
           const isActive = activeLine === lineNumber;
