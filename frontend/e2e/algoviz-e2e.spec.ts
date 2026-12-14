@@ -162,6 +162,24 @@ async function installApiMocks(page: Page, initialRole: Role = 'STUDENT') {
               topicCount: 2,
               lessonCount: 3,
             },
+            {
+              slug: 'java-dsa-core-structures',
+              title: 'Java Core Structures & Graph Algorithms',
+              description:
+                'Master string pattern matching, linked lists, monotonic stacks, balanced trees, and weighted graph shortest paths in Java 21.',
+              difficulty: 'INTERMEDIATE',
+              topicCount: 3,
+              lessonCount: 8,
+            },
+            {
+              slug: 'java-dsa-algorithmic-paradigms',
+              title: 'Java Algorithmic Paradigms & Advanced Topics',
+              description:
+                'Master 2D dynamic programming, greedy optimization, backtracking, bit manipulation, number theory, computational geometry, and Java concurrency.',
+              difficulty: 'ADVANCED',
+              topicCount: 3,
+              lessonCount: 10,
+            },
           ],
         }),
       });
@@ -1281,6 +1299,46 @@ test('Student workflow: theme, lesson completion, Visualizer custom input + BR-0
   await directory.getByRole('tab', { name: /^All \(/i }).click();
   await directory.getByLabel('Search platform algorithms').fill('dijkstra');
   await expect(directory.getByText('Dijkstra Shortest Path')).toBeVisible();
+
+  // Navigate to /about from / via Architecture link and inspect interactive modules
+  await page.getByRole('link', { name: 'Architecture', exact: true }).click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.getByRole('heading', { name: 'AlgoViz Java Architecture' })).toBeVisible();
+
+  const pipeline = page.getByLabel('Interactive architecture pipeline explorer');
+  const stage3 = pipeline.getByRole('button', { name: /Hardened Docker Java 21 Sandbox/i });
+  await stage3.click();
+  await expect(stage3).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    pipeline.getByTestId('architecture-stage-inspector').getByText('3000 ms / 256 MB'),
+  ).toBeVisible();
+
+  const stage4 = pipeline.getByRole('button', { name: /Gemini \+ 212-Doc RAG & Redis Cache/i });
+  await stage4.click();
+  await expect(stage4).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    pipeline
+      .getByTestId('architecture-stage-inspector')
+      .getByText('FallbackAiTutorProvider', { exact: true }),
+  ).toBeVisible();
+
+  const simulator = page.getByLabel('Sandbox threat defense simulator');
+  const exfilBtn = simulator.getByRole('button', { name: /Outbound Socket Exfiltration/i });
+  await exfilBtn.click();
+  await expect(exfilBtn).toHaveAttribute('aria-pressed', 'true');
+  const threatInspector = simulator.getByTestId('sandbox-threat-inspector');
+  await expect(threatInspector.getByText('--network=none', { exact: true })).toBeVisible();
+  await expect(threatInspector.getByText('SECURITY_VIOLATION', { exact: true })).toBeVisible();
+
+  const loopBtn = simulator.getByRole('button', { name: /Infinite Loop O\(∞\)/i });
+  await loopBtn.click();
+  await expect(loopBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(threatInspector.getByText('RUN_TIMEOUT_MS=3000', { exact: true })).toBeVisible();
+  await expect(threatInspector.getByText('TIMEOUT', { exact: true })).toBeVisible();
+
+  await expect(page.getByText('Java Data Structures & Algorithms Foundations')).toBeVisible();
+  await expect(page.getByText('Java Core Structures & Graph Algorithms')).toBeVisible();
+  await expect(page.getByText('Java Algorithmic Paradigms & Advanced Topics')).toBeVisible();
 
   await page.goto('/login');
   await page.getByLabel(/Email or Username/i).fill('ada');

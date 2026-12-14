@@ -5,6 +5,20 @@ import type {
   TraceResponse,
 } from '@/types/api';
 
+export function isValidShowcaseResponse(payload: unknown): payload is PublicShowcaseResponse {
+  if (!payload || typeof payload !== 'object') {
+    return false;
+  }
+  const candidate = payload as Partial<PublicShowcaseResponse>;
+  return (
+    typeof candidate.totalAlgorithms === 'number' &&
+    typeof candidate.liveTraceCount === 'number' &&
+    typeof candidate.categoryCount === 'number' &&
+    Array.isArray(candidate.algorithms) &&
+    Array.isArray(candidate.courses)
+  );
+}
+
 export type ShowcaseSlug =
   'bubble-sort' | 'kmp-pattern-matching' | 'zero-one-knapsack' | 'n-queens';
 

@@ -14,7 +14,7 @@ import {
 import { useAuth } from '@/features/auth/authContextValue';
 import { PublicNavbar } from '@/features/public/PublicNavbar';
 import { PublicTracePlayground } from '@/features/public/PublicTracePlayground';
-import { FALLBACK_SHOWCASE } from '@/features/public/publicShowcaseData';
+import { FALLBACK_SHOWCASE, isValidShowcaseResponse } from '@/features/public/publicShowcaseData';
 import {
   ALGORITHM_CATEGORIES,
   getAlgorithmCategoryMeta,
@@ -34,20 +34,6 @@ import type {
 } from '@/types/api';
 
 const INITIAL_VISIBLE_LIMIT = 12;
-
-function isValidShowcaseResponse(payload: unknown): payload is PublicShowcaseResponse {
-  if (!payload || typeof payload !== 'object') {
-    return false;
-  }
-  const candidate = payload as Partial<PublicShowcaseResponse>;
-  return (
-    typeof candidate.totalAlgorithms === 'number' &&
-    typeof candidate.liveTraceCount === 'number' &&
-    typeof candidate.categoryCount === 'number' &&
-    Array.isArray(candidate.algorithms) &&
-    Array.isArray(candidate.courses)
-  );
-}
 
 const CATEGORY_ORDER = new Map<AlgorithmCategory, number>(
   ALGORITHM_CATEGORIES.map((meta, idx) => [meta.category, idx]),
