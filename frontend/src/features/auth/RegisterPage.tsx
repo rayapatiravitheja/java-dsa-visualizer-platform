@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Code2 } from 'lucide-react';
 import { useAuth } from '@/features/auth/authContextValue';
 import { ApiClientError } from '@/lib/apiClient';
@@ -11,6 +11,14 @@ import { Input } from '@/shared/ui/FormControls';
 export function RegisterPage() {
   const { register, login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as { from?: string; fromState?: unknown } | null;
+  const rawFrom = locationState?.from;
+  const from =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/dashboard';
+  const fromState = locationState?.fromState;
 
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
@@ -38,7 +46,7 @@ export function RegisterPage() {
         password,
       });
       await login({ identifier: username.trim(), password });
-      navigate('/dashboard', { replace: true });
+      navigate(from, { state: fromState, replace: true });
     } catch (err) {
       if (err instanceof ApiClientError) {
         setErrorMessage(err.message);
@@ -141,7 +149,11 @@ export function RegisterPage() {
 
             <p className="mt-4 text-center text-sm text-[var(--muted-foreground)]">
               Already have an account?{' '}
-              <Link to="/login" className="font-medium text-[var(--primary)] hover:underline">
+              <Link
+                to="/login"
+                state={{ from, fromState }}
+                className="font-medium text-[var(--primary)] hover:underline"
+              >
                 Sign in
               </Link>
             </p>

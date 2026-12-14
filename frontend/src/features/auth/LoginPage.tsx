@@ -12,7 +12,13 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard';
+  const locationState = location.state as { from?: string; fromState?: unknown } | null;
+  const rawFrom = locationState?.from;
+  const from =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/dashboard';
+  const fromState = locationState?.fromState;
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -30,7 +36,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await login({ identifier: identifier.trim(), password });
-      navigate(from, { replace: true });
+      navigate(from, { state: fromState, replace: true });
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.status === 429) {
@@ -98,7 +104,11 @@ export function LoginPage() {
 
             <p className="mt-4 text-center text-sm text-[var(--muted-foreground)]">
               New to AlgoViz Java?{' '}
-              <Link to="/register" className="font-medium text-[var(--primary)] hover:underline">
+              <Link
+                to="/register"
+                state={{ from, fromState }}
+                className="font-medium text-[var(--primary)] hover:underline"
+              >
                 Create a student account
               </Link>
             </p>

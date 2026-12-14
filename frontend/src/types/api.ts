@@ -120,7 +120,7 @@ export interface PublicShowcaseResponse {
 
 export interface PublicTracePreviewRequest {
   slug: string;
-  arrayInput?: number[];
+  arrayInput?: number[] | null;
   targetValue?: number | null;
   textInput?: string | null;
   patternInput?: string | null;
