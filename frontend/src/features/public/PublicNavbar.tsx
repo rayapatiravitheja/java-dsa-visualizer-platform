@@ -26,7 +26,7 @@ const AUTH_QUICK_LINKS = [
 
 export function PublicNavbar({ healthStatus }: PublicNavbarProps) {
   const { pathname } = useLocation();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, initializing, user } = useAuth();
   const { resolvedTheme, toggleTheme } = useTheme();
   const [fetchedHealth, setFetchedHealth] = useState<'UP' | 'DEGRADED' | 'CHECKING'>('CHECKING');
 
@@ -102,7 +102,9 @@ export function PublicNavbar({ healthStatus }: PublicNavbarProps) {
             )}
           </Button>
 
-          {isAuthenticated && user ? (
+          {initializing ? (
+            <span className="text-xs text-[var(--muted-foreground)]">Checking session...</span>
+          ) : isAuthenticated && user ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {AUTH_QUICK_LINKS.map((item) => (
                 <Link
@@ -125,8 +127,11 @@ export function PublicNavbar({ healthStatus }: PublicNavbarProps) {
               >
                 Sign In
               </Link>
-              <Link to="/register">
-                <Button size="sm">Get Started</Button>
+              <Link
+                to="/register"
+                className="inline-flex h-8 items-center justify-center rounded-md bg-[var(--primary)] px-3 text-xs font-medium text-[var(--primary-foreground)] transition-colors hover:opacity-90"
+              >
+                Get Started
               </Link>
             </div>
           )}

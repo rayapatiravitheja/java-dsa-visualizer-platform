@@ -23,3 +23,16 @@ export function useAuth(): AuthContextValue {
   }
   return ctx;
 }
+
+export function resolveSafeRedirectPath(rawFrom: unknown): string {
+  if (
+    typeof rawFrom === 'string' &&
+    rawFrom.startsWith('/') &&
+    !rawFrom.startsWith('//') &&
+    !rawFrom.startsWith('/\\') &&
+    !/[\r\n]/.test(rawFrom)
+  ) {
+    return rawFrom;
+  }
+  return '/dashboard';
+}

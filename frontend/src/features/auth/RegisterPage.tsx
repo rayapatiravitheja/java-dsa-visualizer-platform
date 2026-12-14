@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Code2 } from 'lucide-react';
-import { useAuth } from '@/features/auth/authContextValue';
+import { resolveSafeRedirectPath, useAuth } from '@/features/auth/authContextValue';
 import { ApiClientError } from '@/lib/apiClient';
 import { Alert } from '@/shared/ui/Alert';
 import { Button } from '@/shared/ui/Button';
@@ -12,12 +12,8 @@ export function RegisterPage() {
   const { register, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const locationState = location.state as { from?: string; fromState?: unknown } | null;
-  const rawFrom = locationState?.from;
-  const from =
-    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
-      ? rawFrom
-      : '/dashboard';
+  const locationState = location.state as { from?: unknown; fromState?: unknown } | null;
+  const from = resolveSafeRedirectPath(locationState?.from);
   const fromState = locationState?.fromState;
 
   const [displayName, setDisplayName] = useState('');

@@ -22,7 +22,10 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
       <Navigate
         to="/login"
         replace
-        state={{ from: location.pathname, fromState: location.state }}
+        state={{
+          from: `${location.pathname}${location.search}${location.hash}`,
+          fromState: location.state,
+        }}
       />
     );
   }

@@ -40,7 +40,9 @@ describe('PublicNavbar', () => {
     expect(homeLink).not.toHaveAttribute('aria-current');
 
     expect(screen.getByRole('link', { name: /Sign In/i })).toHaveAttribute('href', '/login');
-    expect(screen.getByRole('link', { name: /Get Started/i })).toHaveAttribute('href', '/register');
+    const getStartedLink = screen.getByRole('link', { name: /Get Started/i });
+    expect(getStartedLink).toHaveAttribute('href', '/register');
+    expect(getStartedLink.querySelector('button')).toBeNull();
 
     const themeButton = screen.getByRole('button', { name: /Toggle color theme/i });
     expect(themeButton).toHaveTextContent(/Dark Theme/i);
@@ -98,6 +100,70 @@ describe('PublicNavbar', () => {
     expect(screen.getByRole('link', { name: 'Courses' })).toHaveAttribute('href', '/courses');
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
 
+    expect(screen.queryByRole('link', { name: /Sign In/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Get Started/i })).not.toBeInTheDocument();
+  });
+
+  it('renders API: DEGRADED when health fetch rejects and respects explicit healthStatus="CHECKING"', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('Network down'));
+
+    const { unmount } = render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <PublicNavbar />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByText('API: DEGRADED')).toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    unmount();
+
+    fetchSpy.mockClear();
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <PublicNavbar healthStatus="CHECKING" />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText('API: CHECKING')).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('hides Sign In and Get Started while auth session is initializing', () => {
+    const authValue: AuthContextValue = {
+      user: null,
+      accessToken: null,
+      initializing: true,
+      isAuthenticated: false,
+      login: vi.fn(),
+      register: vi.fn(),
+      logout: vi.fn(),
+      refreshProfile: vi.fn(),
+      clearStoredRefreshToken: vi.fn(),
+      setUser: vi.fn(),
+    };
+
+    render(
+      <ThemeProvider>
+        <AuthContext.Provider value={authValue}>
+          <MemoryRouter initialEntries={['/']}>
+            <PublicNavbar healthStatus="UP" />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText('AlgoViz Java')).toBeInTheDocument();
+    expect(screen.getByText('API: UP')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Toggle color theme/i })).toBeInTheDocument();
+    expect(screen.getByText('Checking session...')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Sign In/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Get Started/i })).not.toBeInTheDocument();
   });

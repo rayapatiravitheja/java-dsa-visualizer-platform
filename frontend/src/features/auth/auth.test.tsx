@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthContext';
+import { resolveSafeRedirectPath } from '@/features/auth/authContextValue';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ProfileSettingsPage } from '@/features/auth/ProfileSettingsPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
@@ -355,5 +356,132 @@ describe('Authentication and RBAC guards', () => {
     fireEvent.click(screen.getByRole('button', { name: /Create Student Account/i }));
 
     expect(await screen.findByText('Sandbox Code: public class Main {}')).toBeInTheDocument();
+  });
+
+  it('preserves query string and hash across ProtectedRoute redirect and login', async () => {
+    function QueryHashVisualizerStub() {
+      const location = useLocation();
+      return (
+        <div>
+          Full Path: {location.pathname}
+          {location.search}
+          {location.hash}
+        </div>
+      );
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          accessToken: 'jwt-123',
+          refreshToken: 'ref-456',
+          tokenType: 'Bearer',
+          expiresInSeconds: 900,
+          user: {
+            id: 'u-1',
+            email: 'ada@example.com',
+            username: 'ada',
+            displayName: 'Ada Lovelace',
+            bio: null,
+            role: 'STUDENT',
+            active: true,
+            themePreference: 'LIGHT',
+            dailyGoalMinutes: 30,
+            leaderboardOptIn: false,
+            createdAt: '2026-12-08T00:00:00Z',
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    render(
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/visualizer/bubble-sort?tab=trace#step-2']}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route
+                path="/visualizer/:slug"
+                element={
+                  <ProtectedRoute>
+                    <QueryHashVisualizerStub />
+                  </ProtectedRoute>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: /Sign In to AlgoViz Java/i }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Email or Username/i), { target: { value: 'ada' } });
+    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'StrongPass123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+    expect(
+      await screen.findByText('Full Path: /visualizer/bubble-sort?tab=trace#step-2'),
+    ).toBeInTheDocument();
+  });
+
+  it('rejects open-redirect targets and falls back to /dashboard', async () => {
+    const unsafeTargets = ['//evil.com', '/\\evil.com', 'https://evil.com'];
+
+    for (const unsafeTarget of unsafeTargets) {
+      expect(resolveSafeRedirectPath(unsafeTarget)).toBe('/dashboard');
+      localStorage.clear();
+      vi.restoreAllMocks();
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            accessToken: 'jwt-123',
+            refreshToken: 'ref-456',
+            tokenType: 'Bearer',
+            expiresInSeconds: 900,
+            user: {
+              id: 'u-1',
+              email: 'ada@example.com',
+              username: 'ada',
+              displayName: 'Ada Lovelace',
+              bio: null,
+              role: 'STUDENT',
+              active: true,
+              themePreference: 'LIGHT',
+              dailyGoalMinutes: 30,
+              leaderboardOptIn: false,
+              createdAt: '2026-12-08T00:00:00Z',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+      const { unmount } = render(
+        <ThemeProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: unsafeTarget } }]}>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/dashboard" element={<div>Safe Dashboard Fallback</div>} />
+              </Routes>
+            </MemoryRouter>
+          </AuthProvider>
+        </ThemeProvider>,
+      );
+
+      fireEvent.change(screen.getByLabelText(/Email or Username/i), { target: { value: 'ada' } });
+      fireEvent.change(screen.getByLabelText(/Password/i), {
+        target: { value: 'StrongPass123!' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+
+      expect(await screen.findByText('Safe Dashboard Fallback')).toBeInTheDocument();
+      unmount();
+    }
   });
 });
